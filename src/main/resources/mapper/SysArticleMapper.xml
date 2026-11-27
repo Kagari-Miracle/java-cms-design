@@ -1,0 +1,157 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.example.cms.mapper.SysArticleMapper">
+
+    <!-- 列表与详情共用的关联字段，正文单独在详情中查询，避免列表拉取 LONGTEXT -->
+    <sql id="ArticleColumns">
+        a.id,
+        a.title,
+        a.summary,
+        a.cover,
+        a.category_id   AS categoryId,
+        c.name          AS categoryName,
+        a.author_id     AS authorId,
+        u.nickname      AS authorName,
+        a.status,
+        a.audit_user_id AS auditUserId,
+        au.nickname     AS auditUserName,
+        a.audit_time    AS auditTime,
+        a.audit_remark  AS auditRemark,
+        a.view_count    AS viewCount,
+        a.comment_count AS commentCount,
+        a.is_top        AS isTop,
+        a.publish_time  AS publishTime,
+        a.create_time   AS createTime,
+        a.update_time   AS updateTime,
+        a.version
+    </sql>
+
+    <select id="selectArticlePage" resultType="com.example.cms.vo.ArticleVO">
+        SELECT
+        <include refid="ArticleColumns"/>
+        FROM sys_article a
+        LEFT JOIN sys_category c ON c.id = a.category_id
+        LEFT JOIN sys_user u ON u.id = a.author_id
+        LEFT JOIN sys_user au ON au.id = a.audit_user_id
+        WHERE a.deleted = 0
+        <if test="query.keyword != null and query.keyword != ''">
+            AND (a.title LIKE CONCAT('%', #{query.keyword}, '%')
+                 OR a.summary LIKE CONCAT('%', #{query.keyword}, '%')
+                 OR u.nickname LIKE CONCAT('%', #{query.keyword}, '%'))
+        </if>
+        <if test="categoryIds != null and categoryIds.size() > 0">
+            AND a.category_id IN
+            <foreach collection="categoryIds" item="categoryId" open="(" separator="," close=")">
+                #{categoryId}
+            </foreach>
+        </if>
+        <if test="query.status != null">
+            AND a.status = #{query.status}
+        </if>
+        <if test="query.authorId != null">
+            AND a.author_id = #{query.authorId}
+        </if>
+        <if test="query.isTop != null">
+            AND a.is_top = #{query.isTop}
+        </if>
+        <if test="beginTime != null">
+            AND a.create_time &gt;= #{beginTime}
+        </if>
+        <if test="endTime != null">
+            AND a.create_time &lt;= #{endTime}
+        </if>
+        ORDER BY
+        <choose>
+            <when test="query.sortBy == 'updateTime'">a.update_time</when>
+            <when test="query.sortBy == 'publishTime'">a.publish_time</when>
+            <when test="query.sortBy == 'viewCount'">a.view_count</when>
+            <when test="query.sortBy == 'commentCount'">a.comment_count</when>
+            <otherwise>a.create_time</otherwise>
+        </choose>
+        <choose>
+            <when test="query.sortOrder == 'asc'">ASC</when>
+            <otherwise>DESC</otherwise>
+        </choose>
+        , a.id DESC
+    </select>
+
+    <select id="selectDetailById" resultType="com.example.cms.vo.ArticleDetailVO">
+        SELECT
+        <include refid="ArticleColumns"/>
+        , a.content
+        FROM sys_article a
+        LEFT JOIN sys_category c ON c.id = a.category_id
+        LEFT JOIN sys_user u ON u.id = a.author_id
+        LEFT JOIN sys_user au ON au.id = a.audit_user_id
+        WHERE a.deleted = 0
+          AND a.id = #{id}
+    </select>
+
+    <update id="submitForAudit">
+        UPDATE sys_article
+        SET status        = 1,
+            audit_user_id = NULL,
+            audit_time    = NULL,
+            audit_remark  = NULL,
+            version       = version + 1,
+            update_time   = NOW()
+        WHERE id = #{id}
+          AND deleted = 0
+          AND status IN (0, 3, 4)
+    </update>
+
+    <update id="auditWithVersion">
+        UPDATE sys_article
+        SET status        = #{status},
+            audit_user_id = #{auditUserId},
+            audit_time    = NOW(),
+            audit_remark  = #{auditRemark},
+            <if test="publishTime != null">publish_time = #{publishTime},</if>
+            version       = version + 1,
+            update_time   = NOW()
+        WHERE id = #{id}
+          AND deleted = 0
+          AND version = #{version}
+    </update>
+
+    <update id="batchPublish">
+        UPDATE sys_article
+        SET status        = 2,
+            audit_user_id = #{auditUserId},
+            audit_time    = NOW(),
+            audit_remark  = #{auditRemark},
+            publish_time  = NOW(),
+            version       = version + 1,
+            update_time   = NOW()
+        WHERE deleted = 0
+          AND status = 1
+          AND id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+    </update>
+
+    <update id="batchOffline">
+        UPDATE sys_article
+        SET status      = 3,
+            version     = version + 1,
+            update_time = NOW()
+        WHERE deleted = 0
+          AND status = 2
+          AND id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+    </update>
+
+    <update id="logicDelete">
+        UPDATE sys_article
+        SET deleted     = 1,
+            version     = version + 1,
+            update_time = NOW()
+        WHERE id = #{id}
+          AND deleted = 0
+          AND status IN (0, 3, 4)
+    </update>
+</mapper>

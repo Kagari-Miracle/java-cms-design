@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.example.cms.mapper.SysCategoryMapper">
+
+    <select id="selectArticleCounts" resultType="com.example.cms.dto.CategoryArticleCount">
+        SELECT category_id AS categoryId,
+               COUNT(*)    AS articleCount
+        FROM sys_article
+        WHERE deleted = 0
+        GROUP BY category_id
+    </select>
+
+    <select id="countArticles" resultType="java.lang.Long">
+        SELECT COUNT(*)
+        FROM sys_article
+        WHERE deleted = 0
+          AND category_id = #{categoryId}
+    </select>
+
+    <update id="updateSort">
+        UPDATE sys_category
+        SET sort        = #{sort},
+            version     = version + 1,
+            update_time = NOW()
+        WHERE id = #{id}
+          AND deleted = 0
+    </update>
+
+    <update id="updateStatus">
+        UPDATE sys_category
+        SET status      = #{status},
+            version     = version + 1,
+            update_time = NOW()
+        WHERE id = #{id}
+          AND deleted = 0
+    </update>
+
+    <update id="logicDeleteWithRename">
+        UPDATE sys_category
+        SET name        = #{name},
+            deleted     = 1,
+            version     = version + 1,
+            update_time = NOW()
+        WHERE id = #{id}
+          AND deleted = 0
+    </update>
+</mapper>
