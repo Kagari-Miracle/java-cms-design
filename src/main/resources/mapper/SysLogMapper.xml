@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.example.cms.mapper.SysLogMapper">
+
+    <select id="selectLogPage" resultType="com.example.cms.entity.SysLog">
+        SELECT id, log_type, user_id, username, module, operation, http_method,
+               uri, params, ip, user_agent, duration_ms, result_code, result_msg,
+               create_time, deleted, version
+        FROM sys_log
+        WHERE deleted = 0
+        <if test="logType != null">
+            AND log_type = #{logType}
+        </if>
+        <if test="keyword != null and keyword != ''">
+            AND (username LIKE CONCAT('%', #{keyword}, '%')
+                 OR operation LIKE CONCAT('%', #{keyword}, '%')
+                 OR uri LIKE CONCAT('%', #{keyword}, '%')
+                 OR ip LIKE CONCAT('%', #{keyword}, '%'))
+        </if>
+        <if test="startTime != null">
+            AND create_time &gt;= #{startTime}
+        </if>
+        <if test="endTime != null">
+            AND create_time &lt;= #{endTime}
+        </if>
+        ORDER BY id DESC
+    </select>
+</mapper>

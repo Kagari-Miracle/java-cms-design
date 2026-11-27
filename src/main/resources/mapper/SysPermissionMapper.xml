@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.example.cms.mapper.SysPermissionMapper">
+
+    <select id="selectByUserId" resultType="com.example.cms.entity.SysPermission">
+        SELECT DISTINCT p.id, p.parent_id, p.perm_code, p.perm_name, p.perm_type,
+               p.path, p.component, p.http_method, p.icon, p.sort,
+               p.visible, p.status, p.create_time, p.update_time, p.deleted, p.version
+        FROM sys_permission p
+        INNER JOIN sys_role_permission rp ON rp.permission_id = p.id
+        INNER JOIN sys_user_role ur ON ur.role_id = rp.role_id
+        INNER JOIN sys_role r ON r.id = rp.role_id
+        WHERE ur.user_id = #{userId}
+          AND p.deleted = 0
+          AND p.status = 1
+          AND r.deleted = 0
+          AND r.status = 1
+        ORDER BY p.sort ASC, p.id ASC
+    </select>
+
+    <select id="selectAllOrdered" resultType="com.example.cms.entity.SysPermission">
+        SELECT id, parent_id, perm_code, perm_name, perm_type,
+               path, component, http_method, icon, sort,
+               visible, status, create_time, update_time, deleted, version
+        FROM sys_permission
+        WHERE deleted = 0
+        ORDER BY sort ASC, id ASC
+    </select>
+
+    <select id="countChildren" resultType="int">
+        SELECT COUNT(*)
+        FROM sys_permission
+        WHERE parent_id = #{parentId}
+          AND deleted = 0
+    </select>
+
+    <select id="countRoleRefs" resultType="int">
+        SELECT COUNT(*)
+        FROM sys_role_permission
+        WHERE permission_id = #{permissionId}
+    </select>
+</mapper>

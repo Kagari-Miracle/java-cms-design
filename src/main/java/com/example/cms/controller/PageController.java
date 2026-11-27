@@ -1,0 +1,64 @@
+package com.example.cms.controller;
+
+import com.example.cms.aspect.PermissionAspect;
+import com.example.cms.dto.LoginUser;
+import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.stereotype.Controller;
+import org.springframework.web.bind.annotation.GetMapping;
+
+/**
+ * JSP 页面路由。页面本身由登录拦截器保护，未登录会跳转 /login。
+ */
+@Controller
+public class PageController {
+
+    @GetMapping("/")
+    public String index() {
+        return "redirect:/dashboard";
+    }
+
+    @GetMapping("/login")
+    public String login(HttpServletRequest request) {
+        return isLoggedIn(request) ? "redirect:/dashboard" : "auth/login";
+    }
+
+    @GetMapping("/register")
+    public String register(HttpServletRequest request) {
+        return isLoggedIn(request) ? "redirect:/dashboard" : "auth/register";
+    }
+
+    @GetMapping("/dashboard")
+    public String dashboard() {
+        return "dashboard/index";
+    }
+
+    @GetMapping("/system/users")
+    public String users() {
+        return "system/user";
+    }
+
+    @GetMapping("/system/roles")
+    public String roles() {
+        return "system/role";
+    }
+
+    @GetMapping("/system/permissions")
+    public String permissions() {
+        return "system/permission";
+    }
+
+    @GetMapping("/logs/operation")
+    public String operationLogs() {
+        return "log/operation";
+    }
+
+    @GetMapping("/logs/login")
+    public String loginLogs() {
+        return "log/login";
+    }
+
+    private boolean isLoggedIn(HttpServletRequest request) {
+        LoginUser loginUser = PermissionAspect.currentUser();
+        return loginUser != null;
+    }
+}
