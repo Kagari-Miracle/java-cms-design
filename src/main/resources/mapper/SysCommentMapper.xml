@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.example.cms.mapper.SysCommentMapper">
+
+    <sql id="CommentColumns">
+        c.id,
+        c.article_id    AS articleId,
+        a.title         AS articleTitle,
+        c.parent_id     AS parentId,
+        pc.content      AS parentContent,
+        c.user_id       AS userId,
+        u.nickname      AS userName,
+        c.content,
+        c.status,
+        c.audit_user_id AS auditUserId,
+        au.nickname     AS auditUserName,
+        c.audit_time    AS auditTime,
+        c.audit_remark  AS auditRemark,
+        c.ip,
+        c.create_time   AS createTime,
+        c.update_time   AS updateTime,
+        c.version
+    </sql>
+
+    <select id="selectCommentPage" resultType="com.example.cms.vo.CommentVO">
+        SELECT
+        <include refid="CommentColumns"/>
+        FROM sys_comment c
+        LEFT JOIN sys_article a ON a.id = c.article_id
+        LEFT JOIN sys_user u ON u.id = c.user_id
+        LEFT JOIN sys_user au ON au.id = c.audit_user_id
+        LEFT JOIN sys_comment pc ON pc.id = c.parent_id AND pc.deleted = 0
+        WHERE c.deleted = 0
+        <if test="query.articleId != null">
+            AND c.article_id = #{query.articleId}
+        </if>
+        <if test="query.status != null">
+            AND c.status = #{query.status}
+        </if>
+        <if test="query.keyword != null and query.keyword != ''">
+            AND (c.content LIKE CONCAT('%', #{query.keyword}, '%')
+                 OR u.nickname LIKE CONCAT('%', #{query.keyword}, '%')
+                 OR a.title LIKE CONCAT('%', #{query.keyword}, '%'))
+        </if>
+        ORDER BY c.create_time DESC, c.id DESC
+    </select>
+
+    <update id="audit">
+        UPDATE sys_comment
+        SET status        = #{status},
+            audit_user_id = #{auditUserId},
+            audit_time    = NOW(),
+            audit_remark  = #{auditRemark},
+            version       = version + 1,
+            update_time   = NOW()
+        WHERE id = #{id}
+          AND deleted = 0
+          AND status = 0
+    </update>
+
+    <update id="logicDelete">
+        UPDATE sys_comment
+        SET deleted     = 1,
+            version     = version + 1,
+            update_time = NOW()
+        WHERE id = #{id}
+          AND deleted = 0
+    </update>
+
+    <select id="countReplies" resultType="long">
+        SELECT COUNT(*)
+        FROM sys_comment
+        WHERE parent_id = #{id}
+          AND deleted = 0
+    </select>
+
+    <update id="updateArticleCommentCount">
+        UPDATE sys_article
+        SET comment_count = GREATEST(comment_count + #{delta}, 0),
+            update_time   = NOW()
+        WHERE id = #{articleId}
+          AND deleted = 0
+    </update>
+</mapper>

@@ -42,6 +42,9 @@ public class ArticleVO {
 
     private Integer isTop;
 
+    /** 标签名，英文逗号分隔，由列表 SQL 的 GROUP_CONCAT 子查询带出。 */
+    private String tagNames;
+
     private LocalDateTime publishTime;
 
     private LocalDateTime createTime;
@@ -184,6 +187,14 @@ public class ArticleVO {
 
     public void setIsTop(Integer isTop) {
         this.isTop = isTop;
+    }
+
+    public String getTagNames() {
+        return tagNames;
+    }
+
+    public void setTagNames(String tagNames) {
+        this.tagNames = tagNames;
     }
 
     public LocalDateTime getPublishTime() {

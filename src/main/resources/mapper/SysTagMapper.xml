@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.example.cms.mapper.SysTagMapper">
+
+    <!-- 文章数用相关子查询统计，不改变结果集行数，分页 count 不受影响 -->
+    <sql id="TagColumns">
+        t.id,
+        t.name,
+        t.color,
+        t.description,
+        t.sort,
+        t.status,
+        (SELECT COUNT(*)
+         FROM sys_article_tag at
+                  JOIN sys_article a ON a.id = at.article_id AND a.deleted = 0
+         WHERE at.tag_id = t.id) AS articleCount,
+        t.create_time AS createTime,
+        t.update_time AS updateTime,
+        t.version
+    </sql>
+
+    <select id="selectTagPage" resultType="com.example.cms.vo.TagVO">
+        SELECT
+        <include refid="TagColumns"/>
+        FROM sys_tag t
+        WHERE t.deleted = 0
+        <if test="query.keyword != null and query.keyword != ''">
+            AND (t.name LIKE CONCAT('%', #{query.keyword}, '%')
+                 OR t.description LIKE CONCAT('%', #{query.keyword}, '%'))
+        </if>
+        <if test="query.status != null">
+            AND t.status = #{query.status}
+        </if>
+        ORDER BY t.sort ASC, t.id ASC
+    </select>
+
+    <select id="selectTagOptions" resultType="com.example.cms.vo.TagVO">
+        SELECT
+            t.id,
+            t.name,
+            t.color,
+            t.sort,
+            t.status
+        FROM sys_tag t
+        WHERE t.deleted = 0
+          AND t.status = 1
+        ORDER BY t.sort ASC, t.id ASC
+    </select>
+
+    <select id="selectTagsByArticleId" resultType="com.example.cms.vo.TagVO">
+        SELECT
+            t.id,
+            t.name,
+            t.color
+        FROM sys_article_tag at
+                 JOIN sys_tag t ON t.id = at.tag_id AND t.deleted = 0
+        WHERE at.article_id = #{articleId}
+        ORDER BY t.sort ASC, t.id ASC
+    </select>
+
+    <update id="logicDeleteWithRename">
+        UPDATE sys_tag
+        SET name        = #{name},
+            deleted     = 1,
+            version     = version + 1,
+            update_time = NOW()
+        WHERE id = #{id}
+          AND deleted = 0
+    </update>
+</mapper>

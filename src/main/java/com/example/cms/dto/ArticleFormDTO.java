@@ -6,8 +6,11 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
+import java.util.List;
+
 /**
  * 文章新增 / 编辑入参。新增时忽略 id / version；编辑时 version 必填，用于乐观锁。
+ * tagIds 为文章标签，编辑时服务层会先清空旧关联再重建。
  */
 public class ArticleFormDTO {
 
@@ -32,6 +35,10 @@ public class ArticleFormDTO {
     @Min(value = 0, message = "置顶标记只能为 0 或 1")
     @Max(value = 1, message = "置顶标记只能为 0 或 1")
     private Integer isTop = 0;
+
+    /** 文章标签 ID 集合，最多 10 个。 */
+    @Size(max = 10, message = "单篇文章最多选择 10 个标签")
+    private List<Long> tagIds;
 
     private Integer version;
 
@@ -89,6 +96,14 @@ public class ArticleFormDTO {
 
     public void setIsTop(Integer isTop) {
         this.isTop = isTop;
+    }
+
+    public List<Long> getTagIds() {
+        return tagIds;
+    }
+
+    public void setTagIds(List<Long> tagIds) {
+        this.tagIds = tagIds;
     }
 
     public Integer getVersion() {

@@ -830,3 +830,151 @@ textarea.editor-content {
 .pagination .spacer {
     flex: 1;
 }
+
+/* ---------- 标签 / 评论 / 附件 ---------- */
+
+.tag-dot {
+    display: inline-block;
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    margin-right: 7px;
+    background: #2d6cdf;
+    vertical-align: middle;
+    flex: none;
+}
+
+.tag-name-cell {
+    display: inline-flex;
+    align-items: center;
+    font-weight: 500;
+    color: #1f2a44;
+}
+
+.tag-chips {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    max-width: 220px;
+}
+
+.tag-chip {
+    display: inline-block;
+    padding: 1px 8px;
+    border-radius: 10px;
+    font-size: 12px;
+    background: #eef3fb;
+    color: #2d6cdf;
+    white-space: nowrap;
+}
+
+.tag-chip.gray {
+    background: #f0f2f5;
+    color: #6b7785;
+}
+
+.tag-option-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 16px;
+    padding-top: 8px;
+}
+
+.tag-option {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    width: auto;
+    padding: 0;
+    color: #3b4a60;
+    font-size: 13px;
+    cursor: pointer;
+    user-select: none;
+}
+
+.tag-option input[type="checkbox"] {
+    width: 15px;
+    height: 15px;
+    cursor: pointer;
+}
+
+.color-input {
+    width: 54px;
+    height: 34px;
+    padding: 2px;
+    border: 1px solid #d3dbe6;
+    border-radius: 5px;
+    background: #fff;
+    cursor: pointer;
+}
+
+.tag-merge-source {
+    padding: 10px 12px;
+    border-radius: 6px;
+    background: #f8fafd;
+    border: 1px solid #e3e9f2;
+    color: #3b4a60;
+    font-size: 13px;
+    margin-bottom: 14px;
+}
+
+.comment-content {
+    max-width: 420px;
+    color: #3b4a60;
+    line-height: 1.6;
+    word-break: break-all;
+}
+
+.comment-parent {
+    max-width: 420px;
+    margin-top: 4px;
+    color: #98a4b3;
+    font-size: 12px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.comment-meta {
+    color: #98a4b3;
+    font-size: 12px;
+}
+
+.upload-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 12px;
+}
+
+.upload-row .upload-field {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    color: #5b6b82;
+    font-size: 13px;
+}
+
+.upload-row input[type="file"] {
+    font-size: 13px;
+    color: #3b4a60;
+}
+
+.upload-hint {
+    color: #98a4b3;
+    font-size: 12px;
+    margin-top: 8px;
+}
+
+.file-name {
+    font-weight: 500;
+    color: #1f2a44;
+    word-break: break-all;
+}
+
+.file-path {
+    color: #98a4b3;
+    font-size: 12px;
+    margin-top: 2px;
+    word-break: break-all;
+}

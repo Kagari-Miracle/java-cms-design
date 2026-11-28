@@ -30,7 +30,9 @@
 
     async function request(url, options) {
         var config = Object.assign({ headers: {} }, options || {});
-        if (config.body && typeof config.body !== 'string') {
+        var isFormData = typeof FormData !== 'undefined' && config.body instanceof FormData;
+        // FormData 由浏览器自动生成 multipart 边界，不能手动设置 Content-Type
+        if (config.body && !isFormData && typeof config.body !== 'string') {
             config.headers['Content-Type'] = 'application/json';
             config.body = JSON.stringify(config.body);
         }
@@ -175,6 +177,33 @@
         return map[status] || '-';
     }
 
+    function commentStatusTag(status) {
+        var map = {
+            0: '<span class="tag orange">待审核</span>',
+            1: '<span class="tag green">已通过</span>',
+            2: '<span class="tag red">已拒绝</span>'
+        };
+        return map[status] || '-';
+    }
+
+    /** 把字节数格式化为 B / KB / MB，附件列表使用。 */
+    function formatFileSize(bytes) {
+        if (bytes === null || bytes === undefined) {
+            return '-';
+        }
+        var size = Number(bytes);
+        if (isNaN(size) || size < 0) {
+            return '-';
+        }
+        if (size < 1024) {
+            return size + ' B';
+        }
+        if (size < 1024 * 1024) {
+            return (size / 1024).toFixed(1) + ' KB';
+        }
+        return (size / 1024 / 1024).toFixed(2) + ' MB';
+    }
+
     /** 超级管理员拥有全部权限；其他人按会话中的权限码判断。 */
     function hasPermission(code) {
         if (!currentUser) {
@@ -247,6 +276,8 @@
         closeModal: closeModal,
         statusTag: statusTag,
         articleStatusTag: articleStatusTag,
+        commentStatusTag: commentStatusTag,
+        formatFileSize: formatFileSize,
         hasPermission: hasPermission,
         flattenTree: flattenTree,
         categoryOptions: categoryOptions,

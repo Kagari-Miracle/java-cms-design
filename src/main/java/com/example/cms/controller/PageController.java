@@ -52,6 +52,21 @@ public class PageController {
         return "content/category/index";
     }
 
+    @GetMapping("/content/tag")
+    public String tagList() {
+        return "content/tag/index";
+    }
+
+    @GetMapping("/content/comment")
+    public String commentList() {
+        return "content/comment/index";
+    }
+
+    @GetMapping("/content/attachment")
+    public String attachmentList() {
+        return "content/attachment/index";
+    }
+
     @GetMapping("/system/roles")
     public String roles() {
         return "system/role";

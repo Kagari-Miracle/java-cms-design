@@ -17,6 +17,9 @@ public class ArticleQueryDTO {
     /** 是否包含子分类的文章，默认只查当前分类。 */
     private boolean includeChildren;
 
+    /** 按标签过滤，匹配文章标签关联表。 */
+    private Long tagId;
+
     private Integer status;
 
     private Long authorId;
@@ -57,6 +60,14 @@ public class ArticleQueryDTO {
 
     public void setIncludeChildren(boolean includeChildren) {
         this.includeChildren = includeChildren;
+    }
+
+    public Long getTagId() {
+        return tagId;
+    }
+
+    public void setTagId(Long tagId) {
+        this.tagId = tagId;
     }
 
     public Integer getStatus() {

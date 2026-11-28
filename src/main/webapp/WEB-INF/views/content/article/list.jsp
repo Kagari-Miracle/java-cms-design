@@ -20,6 +20,9 @@
         <select id="categoryId" style="width:200px;">
             <option value="">全部分类</option>
         </select>
+        <select id="tagId" style="width:160px;">
+            <option value="">全部标签</option>
+        </select>
         <label class="inline-check">
             <input type="checkbox" id="includeChildren" checked> 包含子分类
         </label>
@@ -63,6 +66,7 @@
             <th style="width:60px;">ID</th>
             <th>标题</th>
             <th style="width:150px;">分类</th>
+            <th style="width:150px;">标签</th>
             <th style="width:110px;">作者</th>
             <th style="width:90px;">状态</th>
             <th style="width:80px;">浏览量</th>
@@ -72,7 +76,7 @@
         </tr>
         </thead>
         <tbody id="articleRows">
-        <tr><td colspan="10" class="empty">加载中…</td></tr>
+        <tr><td colspan="11" class="empty">加载中…</td></tr>
         </tbody>
     </table>
 
@@ -117,7 +121,8 @@
             pageSize: 10,
             total: 0,
             records: [],
-            categories: []
+            categories: [],
+            tags: []
         };
 
         var canEdit = false;
@@ -133,6 +138,27 @@
                     + CMS.categoryOptions(state.categories, '', null, '');
                 return state.categories;
             });
+        }
+
+        function loadTags() {
+            return CMS.request('/api/tags/options').then(function (tags) {
+                state.tags = tags || [];
+                document.getElementById('tagId').innerHTML = '<option value="">全部标签</option>'
+                    + state.tags.map(function (tag) {
+                        return '<option value="' + tag.id + '">' + CMS.escapeHtml(tag.name)
+                            + '</option>';
+                    }).join('');
+                return state.tags;
+            });
+        }
+
+        function renderTags(tagNames) {
+            if (!tagNames) {
+                return '<span class="text-muted">-</span>';
+            }
+            return '<div class="tag-chips">' + String(tagNames).split(',').map(function (name) {
+                return '<span class="tag-chip">' + CMS.escapeHtml(name) + '</span>';
+            }).join('') + '</div>';
         }
 
         function statusActions(article) {
@@ -156,7 +182,7 @@
         function renderRows(records) {
             var tbody = document.getElementById('articleRows');
             if (!records || records.length === 0) {
-                tbody.innerHTML = '<tr><td colspan="10" class="empty">暂无文章，点击右上角“新增文章”开始创作</td></tr>';
+                tbody.innerHTML = '<tr><td colspan="11" class="empty">暂无文章，点击右上角“新增文章”开始创作</td></tr>';
                 return;
             }
             tbody.innerHTML = records.map(function (article) {
@@ -178,6 +204,7 @@
                     + '<td class="title-cell"><div class="title-main">' + topTag
                     + CMS.escapeHtml(article.title) + '</div>' + summary + '</td>'
                     + '<td>' + CMS.escapeHtml(article.categoryName || '-') + '</td>'
+                    + '<td>' + renderTags(article.tagNames) + '</td>'
                     + '<td>' + CMS.escapeHtml(article.authorName || '-') + '</td>'
                     + '<td>' + CMS.articleStatusTag(article.status) + '</td>'
                     + '<td>' + (article.viewCount == null ? 0 : article.viewCount) + '</td>'
@@ -192,6 +219,7 @@
             var params = ['pageNum=' + state.pageNum, 'pageSize=' + state.pageSize];
             var keyword = document.getElementById('keyword').value.trim();
             var categoryId = document.getElementById('categoryId').value;
+            var tagId = document.getElementById('tagId').value;
             var includeChildren = document.getElementById('includeChildren').checked;
             var status = document.getElementById('status').value;
             var sortBy = document.getElementById('sortBy').value;
@@ -202,6 +230,9 @@
             if (categoryId) {
                 params.push('categoryId=' + categoryId);
                 params.push('includeChildren=' + (includeChildren ? 'true' : 'false'));
+            }
+            if (tagId) {
+                params.push('tagId=' + tagId);
             }
             if (status !== '') {
                 params.push('status=' + status);
@@ -214,7 +245,7 @@
         function load(pageNum) {
             state.pageNum = pageNum || state.pageNum;
             document.getElementById('articleRows').innerHTML =
-                '<tr><td colspan="10" class="empty">加载中…</td></tr>';
+                '<tr><td colspan="11" class="empty">加载中…</td></tr>';
             CMS.request(buildQuery()).then(function (page) {
                 state.total = page.total;
                 state.records = page.records || [];
@@ -227,7 +258,7 @@
                 document.getElementById('nextBtn').disabled = state.pageNum >= pages;
             }).catch(function (e) {
                 document.getElementById('articleRows').innerHTML =
-                    '<tr><td colspan="10" class="empty">加载失败：' + CMS.escapeHtml(e.message) + '</td></tr>';
+                    '<tr><td colspan="11" class="empty">加载失败：' + CMS.escapeHtml(e.message) + '</td></tr>';
                 CMS.toast(e.message, true);
             });
         }
@@ -378,6 +409,7 @@
         document.getElementById('resetBtn').addEventListener('click', function () {
             document.getElementById('keyword').value = '';
             document.getElementById('categoryId').value = '';
+            document.getElementById('tagId').value = '';
             document.getElementById('status').value = '';
             document.getElementById('includeChildren').checked = true;
             document.getElementById('sortBy').value = 'createTime';
@@ -431,6 +463,7 @@
             var params = new URLSearchParams(window.location.search);
             var keyword = params.get('keyword');
             var categoryId = params.get('categoryId');
+            var tagId = params.get('tagId');
             var status = params.get('status');
             var includeChildren = params.get('includeChildren');
             if (keyword) {
@@ -438,6 +471,9 @@
             }
             if (categoryId) {
                 document.getElementById('categoryId').value = categoryId;
+            }
+            if (tagId) {
+                document.getElementById('tagId').value = tagId;
             }
             if (status !== null && status !== '') {
                 document.getElementById('status').value = status;
@@ -457,7 +493,12 @@
             }
             document.getElementById('batchPublishBtn').disabled = !canPublish;
             document.getElementById('batchOfflineBtn').disabled = !canOffline;
-            loadCategories().then(function () {
+            // 标签筛选依赖 tag:query，无权限时忽略，不阻塞文章列表
+            loadTags().catch(function () {
+                return null;
+            }).then(function () {
+                return loadCategories();
+            }).then(function () {
                 applyUrlFilters();
                 load(1);
             }).catch(function (e) {

@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.example.cms.mapper.SysArticleTagMapper">
+
+    <delete id="deleteByArticleId">
+        DELETE FROM sys_article_tag WHERE article_id = #{articleId}
+    </delete>
+
+    <insert id="insertBatch">
+        INSERT IGNORE INTO sys_article_tag (article_id, tag_id, create_time)
+        VALUES
+        <foreach collection="tagIds" item="tagId" separator=",">
+            (#{articleId}, #{tagId}, NOW())
+        </foreach>
+    </insert>
+
+    <delete id="deleteByTagId">
+        DELETE FROM sys_article_tag WHERE tag_id = #{tagId}
+    </delete>
+
+    <insert id="migrateTag">
+        INSERT IGNORE INTO sys_article_tag (article_id, tag_id, create_time)
+        SELECT article_id, #{targetId}, NOW()
+        FROM sys_article_tag
+        WHERE tag_id = #{sourceId}
+    </insert>
+
+    <select id="countByTagId" resultType="long">
+        SELECT COUNT(*)
+        FROM sys_article_tag at
+                 JOIN sys_article a ON a.id = at.article_id AND a.deleted = 0
+        WHERE at.tag_id = #{tagId}
+    </select>
+
+    <select id="selectTagIdsByArticleId" resultType="long">
+        SELECT tag_id
+        FROM sys_article_tag
+        WHERE article_id = #{articleId}
+        ORDER BY tag_id ASC
+    </select>
+</mapper>

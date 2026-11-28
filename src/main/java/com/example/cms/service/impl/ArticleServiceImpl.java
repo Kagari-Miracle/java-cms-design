@@ -14,12 +14,16 @@ import com.example.cms.dto.ArticleQueryDTO;
 import com.example.cms.dto.LoginUser;
 import com.example.cms.entity.SysArticle;
 import com.example.cms.entity.SysCategory;
+import com.example.cms.entity.SysTag;
 import com.example.cms.mapper.SysArticleMapper;
+import com.example.cms.mapper.SysArticleTagMapper;
 import com.example.cms.mapper.SysCategoryMapper;
+import com.example.cms.mapper.SysTagMapper;
 import com.example.cms.service.ArticleService;
 import com.example.cms.service.CategoryService;
 import com.example.cms.vo.ArticleDetailVO;
 import com.example.cms.vo.ArticleVO;
+import com.example.cms.vo.TagVO;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -48,16 +52,24 @@ public class ArticleServiceImpl implements ArticleService {
     private static final Set<String> SORT_FIELDS =
             Set.of("createTime", "updateTime", "publishTime", "viewCount", "commentCount");
     private static final int MAX_BATCH_SIZE = 100;
+    private static final int MAX_TAGS = 10;
+    private static final int TAG_ENABLED = 1;
 
     private final SysArticleMapper articleMapper;
     private final SysCategoryMapper categoryMapper;
+    private final SysTagMapper tagMapper;
+    private final SysArticleTagMapper articleTagMapper;
     private final CategoryService categoryService;
 
     public ArticleServiceImpl(SysArticleMapper articleMapper,
                               SysCategoryMapper categoryMapper,
+                              SysTagMapper tagMapper,
+                              SysArticleTagMapper articleTagMapper,
                               CategoryService categoryService) {
         this.articleMapper = articleMapper;
         this.categoryMapper = categoryMapper;
+        this.tagMapper = tagMapper;
+        this.articleTagMapper = articleTagMapper;
         this.categoryService = categoryService;
     }
 
@@ -95,6 +107,9 @@ public class ArticleServiceImpl implements ArticleService {
         }
         detail.setStatusText(ArticleStatus.labelOf(detail.getStatus()));
         detail.setCategoryPath(categoryService.categoryPath(detail.getCategoryId()));
+        List<TagVO> tags = tagMapper.selectTagsByArticleId(detail.getId());
+        detail.setTagIds(tags.stream().map(TagVO::getId).collect(Collectors.toList()));
+        detail.setTagNames(tags.stream().map(TagVO::getName).collect(Collectors.joining(",")));
         return detail;
     }
 
@@ -118,6 +133,7 @@ public class ArticleServiceImpl implements ArticleService {
         article.setCommentCount(0);
         article.setIsTop(dto.getIsTop() == null ? 0 : dto.getIsTop());
         articleMapper.insert(article);
+        saveTags(article.getId(), dto.getTagIds());
         return article.getId();
     }
 
@@ -157,6 +173,7 @@ public class ArticleServiceImpl implements ArticleService {
         if (articleMapper.updateById(article) == 0) {
             throw new BusinessException(ResultCode.CONFLICT, "文章已被他人修改，请刷新后重试");
         }
+        saveTags(article.getId(), dto.getTagIds());
     }
 
     @Override
@@ -272,6 +289,42 @@ public class ArticleServiceImpl implements ArticleService {
         if (articleMapper.logicDelete(id) == 0) {
             throw new BusinessException(ResultCode.CONFLICT, "文章已被删除或状态已变更");
         }
+    }
+
+    /**
+     * 重建文章标签关联。tagIds 为空表示清空标签；
+     * 校验标签存在且启用，避免文章绑定到已停用标签。
+     */
+    private void saveTags(Long articleId, List<Long> tagIds) {
+        if (tagIds == null || tagIds.isEmpty()) {
+            articleTagMapper.deleteByArticleId(articleId);
+            return;
+        }
+        Set<Long> distinct = new LinkedHashSet<>();
+        for (Long tagId : tagIds) {
+            if (tagId != null) {
+                distinct.add(tagId);
+            }
+        }
+        if (distinct.isEmpty()) {
+            articleTagMapper.deleteByArticleId(articleId);
+            return;
+        }
+        if (distinct.size() > MAX_TAGS) {
+            throw new BusinessException(ResultCode.BAD_REQUEST, "单篇文章最多选择 " + MAX_TAGS + " 个标签");
+        }
+        List<SysTag> tags = tagMapper.selectBatchIds(distinct);
+        if (tags.size() != distinct.size()) {
+            throw new BusinessException(ResultCode.NOT_FOUND, "部分标签不存在或已删除");
+        }
+        for (SysTag tag : tags) {
+            if (tag.getStatus() == null || tag.getStatus() != TAG_ENABLED) {
+                throw new BusinessException(ResultCode.BAD_REQUEST,
+                        "标签「" + tag.getName() + "」已停用，请重新选择");
+            }
+        }
+        articleTagMapper.deleteByArticleId(articleId);
+        articleTagMapper.insertBatch(articleId, new ArrayList<>(distinct));
     }
 
     /** 分页条件合法性校验：状态、置顶标记只接受表结构定义内的取值。 */

@@ -6,7 +6,7 @@
 -- 数据库：MySQL 8.0+（在 MySQL 9.5 实测通过）
 -- 说明：脚本可重复执行，每次先 DROP 再 CREATE cms_db
 --
--- 八表方案（六业务表 + 两张 RBAC 中间表）：
+-- 十二表方案（十业务表 + 两张 RBAC 中间表）：
 --   1 sys_user             用户
 --   2 sys_role             角色
 --   3 sys_permission       权限（菜单 / 按钮 / 接口统一建模）
@@ -15,13 +15,17 @@
 --   6 sys_log              日志（操作日志 + 登录日志，log_type 区分）
 --   7 sys_user_role        用户-角色 中间表
 --   8 sys_role_permission  角色-权限 中间表
+--   9 sys_tag              标签
+--  10 sys_article_tag      文章-标签 中间表
+--  11 sys_comment          评论（审核状态，parent_id 支持回复）
+--  12 sys_attachment       附件（落盘路径、原名、大小、类型、上传人）
 --
 -- 约定：
 --   * 所有表均含 deleted（0 未删 / 1 已删）与 version（乐观锁版本号）
 --   * 时间字段由 MyBatis-Plus 自动填充，种子数据显式写入
 --   * 口令方案：SHA-256(salt + 明文)，64 位小写十六进制
---   * 标签、评论、附件、系统配置、定时任务等模块的物理表
---     不属本次八表方案，阶段二评审后追加（见 docs/需求分析.md 第 9 节）
+--   * 系统配置、定时任务等模块的物理表
+--     阶段二评审后追加（见 docs/需求分析.md 第 9 节）
 -- ============================================================
 
 DROP DATABASE IF EXISTS cms_db;
@@ -219,6 +223,99 @@ CREATE TABLE sys_role_permission (
     CONSTRAINT fk_rp_permission FOREIGN KEY (permission_id) REFERENCES sys_permission (id) ON DELETE CASCADE
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '角色-权限关联表';
 
+-- ------------------------------------------------------------
+-- 9. 标签表
+-- 标签与文章为多对多，通过 sys_article_tag 关联；
+-- 删除标签前先要求解除关联，避免文章出现游离标签。
+-- ------------------------------------------------------------
+CREATE TABLE sys_tag (
+    id          BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '主键',
+    name        VARCHAR(50)     NOT NULL                COMMENT '标签名称',
+    color       VARCHAR(20)     NULL                    COMMENT '标签颜色，如 #2d6cdf',
+    description VARCHAR(200)    NULL                    COMMENT '标签说明',
+    sort        INT             NOT NULL DEFAULT 0      COMMENT '排序号，升序',
+    status      TINYINT         NOT NULL DEFAULT 1      COMMENT '状态 1启用 0停用',
+    create_time DATETIME        NOT NULL                COMMENT '创建时间',
+    update_time DATETIME        NOT NULL                COMMENT '更新时间',
+    deleted     TINYINT         NOT NULL DEFAULT 0      COMMENT '逻辑删除 0未删 1已删',
+    version     INT             NOT NULL DEFAULT 0      COMMENT '乐观锁版本号',
+    PRIMARY KEY (id),
+    UNIQUE KEY uk_tag_name (name),
+    KEY idx_tag_status (status),
+    KEY idx_tag_sort (sort)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '标签表';
+
+-- ------------------------------------------------------------
+-- 10. 文章-标签 中间表
+-- 联合主键天然保证“同一文章同一标签”不重复绑定。
+-- ------------------------------------------------------------
+CREATE TABLE sys_article_tag (
+    article_id  BIGINT UNSIGNED NOT NULL COMMENT '文章 ID',
+    tag_id      BIGINT UNSIGNED NOT NULL COMMENT '标签 ID',
+    create_time DATETIME        NOT NULL COMMENT '打标时间',
+    PRIMARY KEY (article_id, tag_id),
+    KEY idx_at_tag (tag_id),
+    CONSTRAINT fk_at_article FOREIGN KEY (article_id) REFERENCES sys_article (id) ON DELETE CASCADE,
+    CONSTRAINT fk_at_tag FOREIGN KEY (tag_id) REFERENCES sys_tag (id) ON DELETE CASCADE
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '文章-标签关联表';
+
+-- ------------------------------------------------------------
+-- 11. 评论表
+-- status：0 待审核，1 审核通过，2 审核拒绝
+-- parent_id：NULL 为顶层评论，否则为被回复的评论 ID（同一文章内）
+-- ------------------------------------------------------------
+CREATE TABLE sys_comment (
+    id            BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '主键',
+    article_id    BIGINT UNSIGNED NOT NULL                COMMENT '文章 ID',
+    parent_id     BIGINT UNSIGNED NULL                    COMMENT '父评论 ID，NULL 为顶层评论',
+    user_id       BIGINT UNSIGNED NOT NULL                COMMENT '评论人 ID',
+    content       VARCHAR(1000)   NOT NULL                COMMENT '评论内容',
+    status        TINYINT         NOT NULL DEFAULT 0      COMMENT '状态 0待审核 1通过 2拒绝',
+    audit_user_id BIGINT UNSIGNED NULL                    COMMENT '审核人 ID',
+    audit_time    DATETIME        NULL                    COMMENT '审核时间',
+    audit_remark  VARCHAR(500)    NULL                    COMMENT '审核意见 / 拒绝原因',
+    ip            VARCHAR(45)     NULL                    COMMENT '评论来源 IP',
+    create_time   DATETIME        NOT NULL                COMMENT '创建时间',
+    update_time   DATETIME        NOT NULL                COMMENT '更新时间',
+    deleted       TINYINT         NOT NULL DEFAULT 0      COMMENT '逻辑删除 0未删 1已删',
+    version       INT             NOT NULL DEFAULT 0      COMMENT '乐观锁版本号',
+    PRIMARY KEY (id),
+    KEY idx_comment_article (article_id),
+    KEY idx_comment_parent (parent_id),
+    KEY idx_comment_status (status),
+    KEY idx_comment_user (user_id),
+    CONSTRAINT fk_comment_article FOREIGN KEY (article_id) REFERENCES sys_article (id),
+    CONSTRAINT fk_comment_user FOREIGN KEY (user_id) REFERENCES sys_user (id),
+    CONSTRAINT fk_comment_parent FOREIGN KEY (parent_id) REFERENCES sys_comment (id)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '评论表';
+
+-- ------------------------------------------------------------
+-- 12. 附件表
+-- 磁盘文件以 UUID 命名，original_name 保留用户上传时的原始文件名，
+-- 下载时按 original_name 还原，避免中文名与路径穿越问题。
+-- ------------------------------------------------------------
+CREATE TABLE sys_attachment (
+    id            BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '主键',
+    article_id    BIGINT UNSIGNED NOT NULL                COMMENT '所属文章 ID',
+    original_name VARCHAR(255)    NOT NULL                COMMENT '原始文件名',
+    stored_name   VARCHAR(100)    NOT NULL                COMMENT '落盘文件名（UUID + 扩展名）',
+    file_path     VARCHAR(500)    NOT NULL                COMMENT '落盘相对路径，如 2026/11/28/uuid.png',
+    file_size     BIGINT          NOT NULL DEFAULT 0      COMMENT '文件大小（字节）',
+    content_type  VARCHAR(100)    NULL                    COMMENT 'MIME 类型',
+    uploader_id   BIGINT UNSIGNED NOT NULL                COMMENT '上传人 ID',
+    download_count INT            NOT NULL DEFAULT 0      COMMENT '下载次数',
+    create_time   DATETIME        NOT NULL                COMMENT '上传时间',
+    update_time   DATETIME        NOT NULL                COMMENT '更新时间',
+    deleted       TINYINT         NOT NULL DEFAULT 0      COMMENT '逻辑删除 0未删 1已删',
+    version       INT             NOT NULL DEFAULT 0      COMMENT '乐观锁版本号',
+    PRIMARY KEY (id),
+    KEY idx_attachment_article (article_id),
+    KEY idx_attachment_uploader (uploader_id),
+    KEY idx_attachment_create_time (create_time),
+    CONSTRAINT fk_attachment_article FOREIGN KEY (article_id) REFERENCES sys_article (id),
+    CONSTRAINT fk_attachment_uploader FOREIGN KEY (uploader_id) REFERENCES sys_user (id)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '附件表';
+
 -- ============================================================
 -- 种子数据
 -- 说明：以下口令明文仅用于本地演示，脚本内以 SHA-256(salt+明文) 落库
@@ -296,10 +393,12 @@ INSERT INTO sys_permission (id, parent_id, perm_code, perm_name, perm_type, path
 (131, 13, 'tag:add',              '新增标签',       2, NULL,                        NULL, NULL,     NULL, 2,  1, 1, '2026-11-20 10:05:00', '2026-11-20 10:05:00'),
 (132, 13, 'tag:edit',             '编辑标签',       2, NULL,                        NULL, NULL,     NULL, 3,  1, 1, '2026-11-20 10:05:00', '2026-11-20 10:05:00'),
 (133, 13, 'tag:delete',           '删除标签',       2, NULL,                        NULL, NULL,     NULL, 4,  1, 1, '2026-11-20 10:05:00', '2026-11-20 10:05:00'),
+(134, 13, 'tag:merge',            '合并标签',       2, NULL,                        NULL, NULL,     NULL, 5,  1, 1, '2026-11-20 10:05:00', '2026-11-20 10:05:00'),
 -- 评论
 (140, 14, 'comment:query',        '查询评论',       3, '/api/comments',             NULL, 'GET',    NULL, 1,  1, 1, '2026-11-20 10:05:00', '2026-11-20 10:05:00'),
 (141, 14, 'comment:audit',        '审核评论',       2, NULL,                        NULL, NULL,     NULL, 2,  1, 1, '2026-11-20 10:05:00', '2026-11-20 10:05:00'),
 (142, 14, 'comment:delete',       '删除评论',       2, NULL,                        NULL, NULL,     NULL, 3,  1, 1, '2026-11-20 10:05:00', '2026-11-20 10:05:00'),
+(143, 14, 'comment:add',          '发表评论',       2, NULL,                        NULL, NULL,     NULL, 4,  1, 1, '2026-11-20 10:05:00', '2026-11-20 10:05:00'),
 -- 附件
 (150, 15, 'attachment:query',     '查询附件',       3, '/api/attachments',          NULL, 'GET',    NULL, 1,  1, 1, '2026-11-20 10:05:00', '2026-11-20 10:05:00'),
 (151, 15, 'attachment:upload',    '上传附件',       2, NULL,                        NULL, NULL,     NULL, 2,  1, 1, '2026-11-20 10:05:00', '2026-11-20 10:05:00'),
@@ -363,6 +462,7 @@ INSERT INTO sys_role_permission (role_id, permission_id, create_time) VALUES
 (2, 124,'2026-11-20 10:10:00'),
 (2, 130,'2026-11-20 10:10:00'), (2, 131,'2026-11-20 10:10:00'),
 (2, 132,'2026-11-20 10:10:00'), (2, 133,'2026-11-20 10:10:00'),
+(2, 134,'2026-11-20 10:10:00'), (2, 143,'2026-11-20 10:10:00'),
 (2, 140,'2026-11-20 10:10:00'), (2, 142,'2026-11-20 10:10:00'),
 (2, 150,'2026-11-20 10:10:00'), (2, 151,'2026-11-20 10:10:00'),
 (2, 152,'2026-11-20 10:10:00'), (2, 153,'2026-11-20 10:10:00');
@@ -376,9 +476,9 @@ INSERT INTO sys_role_permission (role_id, permission_id, create_time) VALUES
 (3, 32, '2026-11-20 10:10:00'),
 (3, 40, '2026-11-20 10:10:00'),
 (3, 100,'2026-11-20 10:10:00'), (3, 106,'2026-11-20 10:10:00'),
-(3, 107,'2026-11-20 10:10:00'),
+(3, 107,'2026-11-20 10:10:00'), (3, 130,'2026-11-20 10:10:00'),
 (3, 140,'2026-11-20 10:10:00'), (3, 141,'2026-11-20 10:10:00'),
-(3, 142,'2026-11-20 10:10:00'),
+(3, 142,'2026-11-20 10:10:00'), (3, 143,'2026-11-20 10:10:00'),
 (3, 250,'2026-11-20 10:10:00'), (3, 251,'2026-11-20 10:10:00'),
 (3, 260,'2026-11-20 10:10:00'), (3, 261,'2026-11-20 10:10:00'),
 (3, 270,'2026-11-20 10:10:00'), (3, 271,'2026-11-20 10:10:00');
@@ -426,6 +526,36 @@ INSERT INTO sys_article (id, title, summary, content, cover, category_id, author
  '标题党内容，审核驳回示例。',
  '<p>该文章因缺乏数据支撑被驳回，用于演示驳回状态与审核意见展示。</p>',
  NULL, 2, 2, 4, 3, '2026-11-26 17:00:00', '缺少实测数据，补充后重新提交', 0, 0, 0, NULL, '2026-11-26 16:30:00', '2026-11-26 17:00:00', 0, 1);
+
+-- 标签
+INSERT INTO sys_tag (id, name, color, description, sort, status, create_time, update_time) VALUES
+(1, 'Java',     '#2d6cdf', 'Java 语言与生态',       1, 1, '2026-11-21 10:00:00', '2026-11-21 10:00:00'),
+(2, 'Spring',   '#1f8a4c', 'Spring 框架与整合',     2, 1, '2026-11-21 10:01:00', '2026-11-21 10:01:00'),
+(3, 'MyBatis',  '#b96a00', 'MyBatis / MyBatis-Plus', 3, 1, '2026-11-21 10:02:00', '2026-11-21 10:02:00'),
+(4, '前端',     '#8e44ad', 'JSP / JavaScript / CSS', 4, 1, '2026-11-21 10:03:00', '2026-11-21 10:03:00'),
+(5, '数据库',   '#c0392b', 'MySQL 与 SQL 优化',      5, 1, '2026-11-21 10:04:00', '2026-11-21 10:04:00'),
+(6, '性能优化', '#16a085', '性能分析与调优',         6, 1, '2026-11-21 10:05:00', '2026-11-21 10:05:00'),
+(7, '读书',     '#7f8c8d', '读书笔记与随笔',         7, 0, '2026-11-21 10:06:00', '2026-11-21 10:06:00');
+
+-- 文章-标签
+INSERT INTO sys_article_tag (article_id, tag_id, create_time) VALUES
+(1, 1, '2026-11-23 15:12:00'),
+(1, 2, '2026-11-23 15:12:00'),
+(1, 3, '2026-11-23 15:12:00'),
+(2, 3, '2026-11-24 20:18:00'),
+(2, 5, '2026-11-24 20:18:00'),
+(3, 1, '2026-11-26 11:02:00'),
+(5, 4, '2026-11-21 09:55:00'),
+(6, 6, '2026-11-26 16:35:00');
+
+-- 评论（覆盖待审 / 通过 / 拒绝与回复；通过数与文章 comment_count 一致）
+INSERT INTO sys_comment (id, article_id, parent_id, user_id, content, status, audit_user_id, audit_time, audit_remark, ip, create_time, update_time, deleted, version) VALUES
+(1, 1, NULL, 4, '写得很清楚，RootConfig 与 WebMvcConfig 的职责划分一直容易混淆，这篇讲明白了。', 1, 3, '2026-11-24 11:00:00', '内容正常', '127.0.0.1', '2026-11-24 10:40:00', '2026-11-24 11:00:00', 0, 1),
+(2, 1, 1,    2, '感谢反馈，后续会补一篇分页插件与自动填充的配置细节。',                       1, 3, '2026-11-24 11:10:00', '作者回复', '127.0.0.1', '2026-11-24 11:05:00', '2026-11-24 11:10:00', 0, 1),
+(3, 1, NULL, 4, '请问外部 Tomcat 部署时，静态资源路径需要额外配置吗？',                       1, 3, '2026-11-25 09:00:00', '内容正常', '127.0.0.1', '2026-11-24 20:30:00', '2026-11-25 09:00:00', 0, 1),
+(4, 1, NULL, 4, '这条评论用于演示待审核状态，管理员可在评论管理中通过或拒绝。',               0, NULL, NULL, NULL, '127.0.0.1', '2026-11-26 10:00:00', '2026-11-26 10:00:00', 0, 0),
+(5, 2, NULL, 2, '删除时改名这个方案我们也用过，确实能绕开唯一索引。',                         1, 3, '2026-11-25 10:00:00', '内容正常', '127.0.0.1', '2026-11-25 09:50:00', '2026-11-25 10:00:00', 0, 1),
+(6, 5, NULL, 4, '旧版编辑器迁移后图片全丢了，这篇说明没写清楚。',                             2, 3, '2026-11-22 10:30:00', '与文章主题无关，拒绝', '127.0.0.1', '2026-11-22 10:10:00', '2026-11-22 10:30:00', 0, 1);
 
 -- 日志（操作日志 + 登录日志）
 INSERT INTO sys_log (log_type, user_id, username, module, operation, http_method, uri, params, ip, user_agent, duration_ms, result_code, result_msg, create_time) VALUES

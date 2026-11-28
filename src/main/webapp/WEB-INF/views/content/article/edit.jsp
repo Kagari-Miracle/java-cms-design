@@ -42,6 +42,17 @@
     </div>
 
     <div class="form-row">
+        <label>标签</label>
+        <div class="field">
+            <div class="tag-option-list" id="tagOptions">
+                <span class="text-muted">加载中…</span>
+            </div>
+            <div class="error" id="errTags"></div>
+            <div class="field-hint">最多选择 10 个标签；没有合适标签时可先到标签管理新增。</div>
+        </div>
+    </div>
+
+    <div class="form-row">
         <label>摘要</label>
         <div class="field">
             <textarea id="summary" rows="3" maxlength="500"
@@ -105,6 +116,7 @@
             version: null,
             status: 0,
             categories: [],
+            tags: [],
             dirty: false,
             readOnly: false
         };
@@ -151,12 +163,52 @@
             });
         }
 
+        function loadTags() {
+            return CMS.request('/api/tags/options').then(function (tags) {
+                state.tags = tags || [];
+                renderTagOptions([]);
+            });
+        }
+
+        /** 渲染标签多选框，selectedIds 为已绑定标签，供编辑回填。 */
+        function renderTagOptions(selectedIds) {
+            var box = document.getElementById('tagOptions');
+            if (!state.tags.length) {
+                box.innerHTML = '<span class="text-muted">暂无可用标签，可先到标签管理新增</span>';
+                return;
+            }
+            var selected = {};
+            (selectedIds || []).forEach(function (id) {
+                selected[String(id)] = true;
+            });
+            box.innerHTML = state.tags.map(function (tag) {
+                var checked = selected[String(tag.id)] ? ' checked' : '';
+                return '<label class="tag-option"><input type="checkbox" class="tag-check" value="'
+                    + tag.id + '"' + checked + '>' + CMS.escapeHtml(tag.name) + '</label>';
+            }).join('');
+            if (state.readOnly) {
+                box.querySelectorAll('.tag-check').forEach(function (input) {
+                    input.disabled = true;
+                });
+            }
+        }
+
+        function selectedTagIds() {
+            return Array.prototype.slice.call(document.querySelectorAll('.tag-check:checked'))
+                .map(function (input) {
+                    return Number(input.value);
+                });
+        }
+
         function markReadOnly(reason) {
             state.readOnly = true;
             var box = document.getElementById('noticeBox');
             box.innerHTML = '<div class="alert warn">' + CMS.escapeHtml(reason) + '</div>';
             ['title', 'categoryId', 'summary', 'cover', 'isTop', 'content'].forEach(function (id) {
                 document.getElementById(id).disabled = true;
+            });
+            document.querySelectorAll('.tag-check').forEach(function (input) {
+                input.disabled = true;
             });
             document.getElementById('saveBtn').disabled = true;
             document.getElementById('submitBtn').disabled = true;
@@ -177,6 +229,7 @@
                 ? '' : String(article.categoryId);
             document.getElementById('categoryPath').textContent = article.categoryPath
                 ? '分类路径：' + article.categoryPath : '';
+            renderTagOptions(article.tagIds || []);
             document.getElementById('statusBox').innerHTML = CMS.articleStatusTag(article.status);
             document.getElementById('pageHeading').textContent = '编辑文章';
             document.getElementById('pageHint').textContent = '文章 ID：' + article.id
@@ -215,7 +268,12 @@
             setError('errSummary', '');
             setError('errCover', '');
             setError('errContent', '');
+            setError('errTags', '');
             var valid = true;
+            if (selectedTagIds().length > 10) {
+                setError('errTags', '单篇文章最多选择 10 个标签');
+                valid = false;
+            }
             var title = text('title').trim();
             var summary = text('summary').trim();
             var cover = text('cover').trim();
@@ -254,6 +312,7 @@
                 cover: text('cover').trim(),
                 categoryId: Number(text('categoryId')),
                 isTop: document.getElementById('isTop').checked ? 1 : 0,
+                tagIds: selectedTagIds(),
                 version: state.version
             };
         }
@@ -383,6 +442,11 @@
                     state.dirty = true;
                 });
             });
+            document.getElementById('tagOptions').addEventListener('change', function (event) {
+                if (event.target.classList.contains('tag-check')) {
+                    state.dirty = true;
+                }
+            });
             window.addEventListener('beforeunload', function (event) {
                 if (state.dirty) {
                     event.preventDefault();
@@ -402,8 +466,12 @@
             // 等 /api/auth/me 返回后再判断是否超级管理员，避免异步未完成时误判只读
             CMS.userReady.then(function (user) {
                 isSuperAdmin = !!(user && user.superAdmin);
-                // 先加载分类下拉，再回填文章，避免 select 尚无选项时赋值失效
-                loadCategories().then(function () {
+                // 先加载分类与标签下拉，再回填文章，避免选项尚未渲染时回填失效
+                loadTags().catch(function () {
+                    return null;
+                }).then(function () {
+                    return loadCategories();
+                }).then(function () {
                     if (state.id) {
                         return loadDetail(state.id);
                     }

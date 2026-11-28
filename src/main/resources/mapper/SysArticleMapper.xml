@@ -24,6 +24,10 @@
         a.publish_time  AS publishTime,
         a.create_time   AS createTime,
         a.update_time   AS updateTime,
+        (SELECT GROUP_CONCAT(t.name ORDER BY t.sort ASC, t.id ASC SEPARATOR ',')
+         FROM sys_article_tag at
+                  JOIN sys_tag t ON t.id = at.tag_id AND t.deleted = 0
+         WHERE at.article_id = a.id) AS tagNames,
         a.version
     </sql>
 
@@ -45,6 +49,12 @@
             <foreach collection="categoryIds" item="categoryId" open="(" separator="," close=")">
                 #{categoryId}
             </foreach>
+        </if>
+        <if test="query.tagId != null">
+            AND EXISTS (SELECT 1
+                        FROM sys_article_tag at2
+                        WHERE at2.article_id = a.id
+                          AND at2.tag_id = #{query.tagId})
         </if>
         <if test="query.status != null">
             AND a.status = #{query.status}

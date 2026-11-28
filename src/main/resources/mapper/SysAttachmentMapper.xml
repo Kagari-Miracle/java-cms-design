@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.example.cms.mapper.SysAttachmentMapper">
+
+    <select id="selectAttachmentPage" resultType="com.example.cms.vo.AttachmentVO">
+        SELECT
+            att.id,
+            att.article_id     AS articleId,
+            a.title            AS articleTitle,
+            att.original_name  AS originalName,
+            att.stored_name    AS storedName,
+            att.file_path      AS filePath,
+            att.file_size      AS fileSize,
+            att.content_type   AS contentType,
+            att.uploader_id    AS uploaderId,
+            u.nickname         AS uploaderName,
+            att.download_count AS downloadCount,
+            att.create_time    AS createTime,
+            att.update_time    AS updateTime
+        FROM sys_attachment att
+        LEFT JOIN sys_article a ON a.id = att.article_id
+        LEFT JOIN sys_user u ON u.id = att.uploader_id
+        WHERE att.deleted = 0
+        <if test="query.articleId != null">
+            AND att.article_id = #{query.articleId}
+        </if>
+        <if test="query.keyword != null and query.keyword != ''">
+            AND (att.original_name LIKE CONCAT('%', #{query.keyword}, '%')
+                 OR a.title LIKE CONCAT('%', #{query.keyword}, '%'))
+        </if>
+        ORDER BY att.create_time DESC, att.id DESC
+    </select>
+
+    <update id="increaseDownloadCount">
+        UPDATE sys_attachment
+        SET download_count = download_count + 1
+        WHERE id = #{id}
+          AND deleted = 0
+    </update>
+
+    <update id="logicDelete">
+        UPDATE sys_attachment
+        SET deleted     = 1,
+            version     = version + 1,
+            update_time = NOW()
+        WHERE id = #{id}
+          AND deleted = 0
+    </update>
+</mapper>
