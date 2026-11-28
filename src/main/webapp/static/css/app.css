@@ -175,7 +175,7 @@ a {
     flex: 1;
 }
 
-input[type="text"], input[type="password"], input[type="email"], select, textarea {
+input[type="text"], input[type="password"], input[type="email"], input[type="number"], select, textarea {
     height: 34px;
     padding: 0 10px;
     border: 1px solid #d3dbe6;
@@ -506,4 +506,327 @@ table.data-table tbody tr:hover {
 
 .nowrap {
     white-space: nowrap;
+}
+
+/* ---------- 内容管理：文章列表 / 文章编辑 / 分类树 ---------- */
+
+.btn:disabled,
+.btn:disabled:hover {
+    opacity: .55;
+    cursor: not-allowed;
+    border-color: #d3dbe6;
+    color: #98a4b3;
+    background: #fff;
+}
+
+.btn.primary:disabled,
+.btn.primary:disabled:hover {
+    background: #8fb3ec;
+    border-color: #8fb3ec;
+    color: #fff;
+}
+
+.page-header .actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.inline-check {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: #5b6b82;
+    font-size: 13px;
+    cursor: pointer;
+    user-select: none;
+}
+
+.inline-check input[type="checkbox"] {
+    width: 15px;
+    height: 15px;
+    cursor: pointer;
+}
+
+input[type="checkbox"] {
+    accent-color: #2d6cdf;
+}
+
+table.data-table td.check-cell,
+table.data-table th.check-cell {
+    width: 40px;
+    text-align: center;
+}
+
+table.data-table td.check-cell input {
+    width: 15px;
+    height: 15px;
+    cursor: pointer;
+}
+
+.title-cell .title-main {
+    font-weight: 500;
+    color: #1f2a44;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.title-cell .title-sub {
+    margin-top: 3px;
+    color: #98a4b3;
+    font-size: 12px;
+    max-width: 420px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.row-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    max-width: 260px;
+}
+
+.selection-info {
+    color: #5b6b82;
+    font-size: 13px;
+    padding: 0 4px;
+}
+
+.selection-info strong {
+    color: #2d6cdf;
+}
+
+.page-size {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: #6b7785;
+    font-size: 13px;
+}
+
+.page-size select {
+    width: 76px;
+    height: 28px;
+}
+
+/* 文章编辑 */
+
+.editor-card .form-row > label {
+    width: 88px;
+}
+
+.form-row .field input[type="checkbox"] {
+    width: 15px;
+    height: 15px;
+}
+
+.checkbox-line {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    padding-top: 8px;
+    color: #3b4a60;
+    font-size: 13px;
+    cursor: pointer;
+    user-select: none;
+}
+
+.field-hint {
+    color: #98a4b3;
+    font-size: 12px;
+    margin-top: 4px;
+}
+
+.char-count {
+    text-align: right;
+    color: #98a4b3;
+    font-size: 12px;
+    margin-top: 3px;
+}
+
+.char-count.over {
+    color: #d64545;
+}
+
+textarea.editor-content {
+    min-height: 360px;
+    font-family: Consolas, "Courier New", monospace;
+    font-size: 13px;
+    line-height: 1.7;
+}
+
+.cover-preview {
+    margin-top: 8px;
+    width: 200px;
+    height: 112px;
+    border: 1px dashed #d3dbe6;
+    border-radius: 6px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #b3bfce;
+    font-size: 12px;
+    overflow: hidden;
+    background: #fafcff;
+}
+
+.cover-preview img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.alert {
+    border-radius: 6px;
+    padding: 10px 14px;
+    font-size: 13px;
+    margin-bottom: 14px;
+    background: #eef3fb;
+    color: #2d6cdf;
+    border: 1px solid #d8e5fa;
+}
+
+.alert.warn {
+    background: #fff8ec;
+    color: #9c6400;
+    border-color: #f3dfbc;
+}
+
+.alert.red {
+    background: #fdf0f0;
+    color: #b23535;
+    border-color: #f2cccc;
+}
+
+.form-footer {
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+    padding-top: 6px;
+    border-top: 1px solid #eef1f6;
+    margin-top: 6px;
+}
+
+.editor-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 8px;
+}
+
+.editor-toolbar .spacer {
+    flex: 1;
+}
+
+.article-preview {
+    border: 1px solid #e3e9f2;
+    border-radius: 6px;
+    padding: 16px 18px;
+    min-height: 200px;
+    line-height: 1.85;
+    font-size: 14px;
+    background: #fff;
+    overflow-wrap: break-word;
+}
+
+.article-preview h2 {
+    font-size: 18px;
+    margin: 12px 0 8px;
+    color: #1f2a44;
+}
+
+.article-preview p {
+    margin: 8px 0;
+}
+
+.article-preview blockquote {
+    margin: 10px 0;
+    padding: 8px 12px;
+    border-left: 3px solid #d8e5fa;
+    background: #f8fafd;
+    color: #5b6b82;
+}
+
+.article-preview img {
+    max-width: 100%;
+}
+
+.article-preview hr {
+    border: none;
+    border-top: 1px solid #eef1f6;
+    margin: 14px 0;
+}
+
+.preview-title {
+    font-size: 18px;
+    color: #1f2a44;
+    margin-bottom: 8px;
+}
+
+.preview-meta {
+    color: #8492a6;
+    font-size: 12px;
+    margin-bottom: 14px;
+}
+
+/* 分类树 */
+
+.tree-toggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 18px;
+    height: 18px;
+    margin-right: 4px;
+    border: none;
+    background: transparent;
+    color: #7b8794;
+    cursor: pointer;
+    font-size: 11px;
+    line-height: 1;
+}
+
+.tree-toggle:hover {
+    color: #2d6cdf;
+}
+
+.tree-toggle.placeholder {
+    visibility: hidden;
+}
+
+.tree-indent {
+    display: inline-block;
+    flex: none;
+}
+
+.category-name {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-weight: 500;
+    color: #1f2a44;
+}
+
+.category-desc {
+    color: #98a4b3;
+    font-size: 12px;
+    margin-top: 3px;
+    margin-left: 22px;
+}
+
+.category-count {
+    color: #5b6b82;
+    font-size: 12px;
+}
+
+.category-count.zero {
+    color: #b3bfce;
+}
+
+.pagination .spacer {
+    flex: 1;
 }

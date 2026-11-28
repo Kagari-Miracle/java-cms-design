@@ -37,6 +37,8 @@
         <h2 style="font-size:16px;">快捷入口</h2>
     </div>
     <div class="toolbar" style="margin-bottom:0;">
+        <a class="btn" href="${pageContext.request.contextPath}/content/article">文章管理</a>
+        <a class="btn" href="${pageContext.request.contextPath}/content/category">分类管理</a>
         <a class="btn" href="${pageContext.request.contextPath}/system/users">用户管理</a>
         <a class="btn" href="${pageContext.request.contextPath}/system/roles">角色管理</a>
         <a class="btn" href="${pageContext.request.contextPath}/system/permissions">权限菜单</a>

@@ -5,6 +5,12 @@
     window.CMS = window.CMS || {};
 
     var CTX = window.CTX || '';
+    var currentUser = null;
+    var userReadyResolve;
+    /** 当前登录用户加载完成的信号，页面按权限渲染时先等它。 */
+    var userReady = new Promise(function (resolve) {
+        userReadyResolve = resolve;
+    });
 
     function toast(message, isError) {
         var el = document.getElementById('toast');
@@ -107,6 +113,7 @@
     async function loadCurrentUser() {
         try {
             var user = await request('/api/auth/me');
+            currentUser = user;
             var nameEl = document.getElementById('currentUserName');
             var avatarEl = document.getElementById('currentUserAvatar');
             if (nameEl) {
@@ -118,6 +125,8 @@
             return user;
         } catch (e) {
             return null;
+        } finally {
+            userReadyResolve(currentUser);
         }
     }
 
@@ -166,6 +175,60 @@
         return map[status] || '-';
     }
 
+    /** 超级管理员拥有全部权限；其他人按会话中的权限码判断。 */
+    function hasPermission(code) {
+        if (!currentUser) {
+            return false;
+        }
+        if (currentUser.superAdmin) {
+            return true;
+        }
+        var roles = currentUser.roleCodes || [];
+        if (roles.indexOf('SUPER_ADMIN') >= 0) {
+            return true;
+        }
+        return (currentUser.permissions || []).indexOf(code) >= 0;
+    }
+
+    /** 把分类 / 权限等树形数据压平成带层级的列表，供下拉框缩进展示。 */
+    function flattenTree(nodes, depth, output) {
+        var list = output || [];
+        (nodes || []).forEach(function (node) {
+            list.push({ node: node, depth: depth });
+            if (node.children && node.children.length > 0) {
+                flattenTree(node.children, depth + 1, list);
+            }
+        });
+        return list;
+    }
+
+    /**
+     * 生成层级下拉选项。excludeIds 用于编辑分类时排除自身及后代，避免把父级选成自己的子级。
+     */
+    function categoryOptions(nodes, selectedId, excludeIds, placeholder) {
+        var excluded = {};
+        (excludeIds || []).forEach(function (id) {
+            excluded[String(id)] = true;
+        });
+        var options = [];
+        if (placeholder) {
+            options.push('<option value="">' + escapeHtml(placeholder) + '</option>');
+        }
+        flattenTree(nodes, 0).forEach(function (item) {
+            var node = item.node;
+            if (excluded[String(node.id)]) {
+                return;
+            }
+            var indent = new Array(item.depth + 1).join('　');
+            var selected = selectedId !== null && selectedId !== undefined
+                && String(node.id) === String(selectedId) ? ' selected' : '';
+            var disabled = node.status === 0 ? '（已停用）' : '';
+            options.push('<option value="' + node.id + '"' + selected + '>' + indent
+                + escapeHtml(node.name) + disabled + '</option>');
+        });
+        return options.join('');
+    }
+
     document.addEventListener('DOMContentLoaded', function () {
         if (document.body.classList.contains('app-body')) {
             loadCurrentUser();
@@ -183,6 +246,13 @@
         openModal: openModal,
         closeModal: closeModal,
         statusTag: statusTag,
-        articleStatusTag: articleStatusTag
+        articleStatusTag: articleStatusTag,
+        hasPermission: hasPermission,
+        flattenTree: flattenTree,
+        categoryOptions: categoryOptions,
+        userReady: userReady,
+        getCurrentUser: function () {
+            return currentUser;
+        }
     };
 })();

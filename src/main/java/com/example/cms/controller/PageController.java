@@ -37,6 +37,21 @@ public class PageController {
         return "system/user";
     }
 
+    @GetMapping("/content/article")
+    public String articleList() {
+        return "content/article/list";
+    }
+
+    @GetMapping("/content/article/edit")
+    public String articleEdit() {
+        return "content/article/edit";
+    }
+
+    @GetMapping("/content/category")
+    public String categoryTree() {
+        return "content/category/index";
+    }
+
     @GetMapping("/system/roles")
     public String roles() {
         return "system/role";
