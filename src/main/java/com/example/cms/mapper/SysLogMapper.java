@@ -8,6 +8,7 @@ import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 
 import java.time.LocalDateTime;
+import java.util.List;
 
 /**
  * 日志持久层。
@@ -20,4 +21,10 @@ public interface SysLogMapper extends BaseMapper<SysLog> {
                                 @Param("keyword") String keyword,
                                 @Param("startTime") LocalDateTime startTime,
                                 @Param("endTime") LocalDateTime endTime);
+
+    /** 导出查询：与分页查询同条件，最多返回 5000 条。 */
+    List<SysLog> selectLogList(@Param("logType") Integer logType,
+                               @Param("keyword") String keyword,
+                               @Param("startTime") LocalDateTime startTime,
+                               @Param("endTime") LocalDateTime endTime);
 }

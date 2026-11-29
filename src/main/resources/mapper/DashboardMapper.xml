@@ -1,0 +1,101 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.example.cms.mapper.DashboardMapper">
+
+    <!--
+      概览一次查询完成。所有统计均为标量子查询，避免多次往返；
+      COUNT/SUM 结果统一 CAST 为 SIGNED，保证映射到 Java long 时不出现 DECIMAL 转换异常。
+    -->
+    <select id="selectOverview" resultType="com.example.cms.vo.DashboardOverviewVO">
+        SELECT
+            (SELECT COUNT(*) FROM sys_article WHERE deleted = 0)                              AS totalArticles,
+            (SELECT COUNT(*) FROM sys_article WHERE deleted = 0 AND status = 2)               AS publishedArticles,
+            (SELECT COUNT(*) FROM sys_article WHERE deleted = 0 AND status = 1)               AS pendingArticles,
+            (SELECT COUNT(*) FROM sys_article WHERE deleted = 0 AND status = 0)               AS draftArticles,
+            (SELECT COUNT(*) FROM sys_article WHERE deleted = 0 AND status = 3)               AS offlineArticles,
+            (SELECT COUNT(*) FROM sys_article WHERE deleted = 0 AND status = 4)               AS rejectedArticles,
+            (SELECT COUNT(*) FROM sys_comment WHERE deleted = 0)                              AS totalComments,
+            (SELECT COUNT(*) FROM sys_comment WHERE deleted = 0 AND status = 0)               AS pendingComments,
+            (SELECT COUNT(*) FROM sys_user WHERE deleted = 0)                                 AS totalUsers,
+            (SELECT COUNT(*) FROM sys_user WHERE deleted = 0 AND status = 1)                  AS enabledUsers,
+            (SELECT COUNT(*) FROM sys_category WHERE deleted = 0)                             AS totalCategories,
+            (SELECT COUNT(*) FROM sys_tag WHERE deleted = 0)                                  AS totalTags,
+            (SELECT COUNT(*) FROM sys_attachment WHERE deleted = 0)                           AS totalAttachments,
+            (SELECT COUNT(*) FROM sys_article WHERE deleted = 0 AND create_time >= CURDATE()) AS todayArticles,
+            (SELECT COUNT(*) FROM sys_comment WHERE deleted = 0 AND create_time >= CURDATE()) AS todayComments,
+            (SELECT COUNT(*) FROM sys_user WHERE deleted = 0 AND create_time >= CURDATE())    AS todayUsers,
+            (SELECT CAST(IFNULL(SUM(view_count), 0) AS SIGNED)
+             FROM sys_article WHERE deleted = 0)                                              AS totalViews,
+            (SELECT CAST(IFNULL(SUM(comment_count), 0) AS SIGNED)
+             FROM sys_article WHERE deleted = 0)                                              AS totalCommentCount
+    </select>
+
+    <!-- 新建文章趋势：只取日期与数量，缺失日期由服务层补 0 -->
+    <select id="selectCreatedTrend" resultType="com.example.cms.vo.TrendPointVO">
+        SELECT DATE_FORMAT(create_time, '%Y-%m-%d') AS `date`,
+               COUNT(*)                             AS created
+        FROM sys_article
+        WHERE deleted = 0
+          AND create_time &gt;= #{start}
+          AND create_time &lt; #{end}
+        GROUP BY DATE(create_time)
+        ORDER BY DATE(create_time)
+    </select>
+
+    <!-- 发布趋势按 publish_time 统计，文章后续下架仍保留发布历史 -->
+    <select id="selectPublishedTrend" resultType="com.example.cms.vo.TrendPointVO">
+        SELECT DATE_FORMAT(publish_time, '%Y-%m-%d') AS `date`,
+               COUNT(*)                              AS published
+        FROM sys_article
+        WHERE deleted = 0
+          AND publish_time IS NOT NULL
+          AND publish_time &gt;= #{start}
+          AND publish_time &lt; #{end}
+        GROUP BY DATE(publish_time)
+        ORDER BY DATE(publish_time)
+    </select>
+
+    <select id="selectCommentTrend" resultType="com.example.cms.vo.TrendPointVO">
+        SELECT DATE_FORMAT(create_time, '%Y-%m-%d') AS `date`,
+               COUNT(*)                             AS comments
+        FROM sys_comment
+        WHERE deleted = 0
+          AND create_time &gt;= #{start}
+          AND create_time &lt; #{end}
+        GROUP BY DATE(create_time)
+        ORDER BY DATE(create_time)
+    </select>
+
+    <!-- 分类分布：LEFT JOIN 后 HAVING 过滤 0 篇分类，只展示真正有内容的分类 -->
+    <select id="selectCategoryDistribution" resultType="com.example.cms.vo.CategoryDistributionVO">
+        SELECT c.id            AS categoryId,
+               c.name          AS categoryName,
+               COUNT(a.id)     AS articleCount
+        FROM sys_category c
+        LEFT JOIN sys_article a ON a.category_id = c.id AND a.deleted = 0
+        WHERE c.deleted = 0
+        GROUP BY c.id, c.name, c.sort
+        HAVING COUNT(a.id) &gt; 0
+        ORDER BY articleCount DESC, c.sort ASC, c.id ASC
+    </select>
+
+    <!-- 浏览量 Top N：仅已发布文章，浏览量与评论数相同时用 id 保证顺序稳定 -->
+    <select id="selectTopArticles" resultType="com.example.cms.vo.ArticleRankVO">
+        SELECT a.id,
+               a.title,
+               c.name          AS categoryName,
+               u.nickname      AS authorName,
+               a.status,
+               a.view_count    AS viewCount,
+               a.comment_count AS commentCount,
+               a.publish_time  AS publishTime
+        FROM sys_article a
+        LEFT JOIN sys_category c ON c.id = a.category_id
+        LEFT JOIN sys_user u ON u.id = a.author_id
+        WHERE a.deleted = 0
+          AND a.status = 2
+        ORDER BY a.view_count DESC, a.comment_count DESC, a.id DESC
+        LIMIT #{limit}
+    </select>
+</mapper>

@@ -2,6 +2,7 @@ package com.example.cms.service.impl;
 
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.example.cms.cache.CmsCacheManager;
 import com.example.cms.common.ArticleStatus;
 import com.example.cms.common.BusinessException;
 import com.example.cms.common.ForbiddenException;
@@ -26,6 +27,8 @@ import com.example.cms.vo.ArticleVO;
 import com.example.cms.vo.TagVO;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -60,17 +63,20 @@ public class ArticleServiceImpl implements ArticleService {
     private final SysTagMapper tagMapper;
     private final SysArticleTagMapper articleTagMapper;
     private final CategoryService categoryService;
+    private final CmsCacheManager cacheManager;
 
     public ArticleServiceImpl(SysArticleMapper articleMapper,
                               SysCategoryMapper categoryMapper,
                               SysTagMapper tagMapper,
                               SysArticleTagMapper articleTagMapper,
-                              CategoryService categoryService) {
+                              CategoryService categoryService,
+                              CmsCacheManager cacheManager) {
         this.articleMapper = articleMapper;
         this.categoryMapper = categoryMapper;
         this.tagMapper = tagMapper;
         this.articleTagMapper = articleTagMapper;
         this.categoryService = categoryService;
+        this.cacheManager = cacheManager;
     }
 
     @Override
@@ -134,6 +140,7 @@ public class ArticleServiceImpl implements ArticleService {
         article.setIsTop(dto.getIsTop() == null ? 0 : dto.getIsTop());
         articleMapper.insert(article);
         saveTags(article.getId(), dto.getTagIds());
+        evictDashboardCache();
         return article.getId();
     }
 
@@ -174,6 +181,7 @@ public class ArticleServiceImpl implements ArticleService {
             throw new BusinessException(ResultCode.CONFLICT, "文章已被他人修改，请刷新后重试");
         }
         saveTags(article.getId(), dto.getTagIds());
+        evictDashboardCache();
     }
 
     @Override
@@ -199,6 +207,7 @@ public class ArticleServiceImpl implements ArticleService {
         if (articleMapper.submitForAudit(id) == 0) {
             throw new BusinessException(ResultCode.CONFLICT, "文章状态已变更，请刷新后重试");
         }
+        evictDashboardCache();
     }
 
     @Override
@@ -223,6 +232,7 @@ public class ArticleServiceImpl implements ArticleService {
         if (rows != targetIds.size()) {
             throw new BusinessException(ResultCode.CONFLICT, "部分文章状态已变更，请刷新后重试");
         }
+        evictDashboardCache();
     }
 
     @Override
@@ -247,6 +257,7 @@ public class ArticleServiceImpl implements ArticleService {
         if (rows != targetIds.size()) {
             throw new BusinessException(ResultCode.CONFLICT, "部分文章状态已变更，请刷新后重试");
         }
+        evictDashboardCache();
     }
 
     @Override
@@ -272,6 +283,7 @@ public class ArticleServiceImpl implements ArticleService {
         if (rows == 0) {
             throw new BusinessException(ResultCode.CONFLICT, "文章已被他人修改，请刷新后重试");
         }
+        evictDashboardCache();
     }
 
     @Override
@@ -288,6 +300,23 @@ public class ArticleServiceImpl implements ArticleService {
         }
         if (articleMapper.logicDelete(id) == 0) {
             throw new BusinessException(ResultCode.CONFLICT, "文章已被删除或状态已变更");
+        }
+        evictDashboardCache();
+    }
+
+    /**
+     * 文章写操作后清理看板缓存。事务提交后再清一次，
+     * 避免并发请求在提交前用旧快照回填，导致看板 60 秒内数字失真。
+     */
+    private void evictDashboardCache() {
+        cacheManager.evictDashboard();
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    cacheManager.evictDashboard();
+                }
+            });
         }
     }
 

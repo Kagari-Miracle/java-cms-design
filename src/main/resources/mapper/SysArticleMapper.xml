@@ -86,6 +86,65 @@
         , a.id DESC
     </select>
 
+    <!--
+      导出查询：与分页列表共用列与筛选/排序规则，但不使用 Page 参数，
+      因此分页插件不会介入；服务层统一限制最多 5000 行，防止一次性打爆内存。
+    -->
+    <select id="selectArticleExportList" resultType="com.example.cms.vo.ArticleVO">
+        SELECT
+        <include refid="ArticleColumns"/>
+        FROM sys_article a
+        LEFT JOIN sys_category c ON c.id = a.category_id
+        LEFT JOIN sys_user u ON u.id = a.author_id
+        LEFT JOIN sys_user au ON au.id = a.audit_user_id
+        WHERE a.deleted = 0
+        <if test="query.keyword != null and query.keyword != ''">
+            AND (a.title LIKE CONCAT('%', #{query.keyword}, '%')
+                 OR a.summary LIKE CONCAT('%', #{query.keyword}, '%')
+                 OR u.nickname LIKE CONCAT('%', #{query.keyword}, '%'))
+        </if>
+        <if test="categoryIds != null and categoryIds.size() > 0">
+            AND a.category_id IN
+            <foreach collection="categoryIds" item="categoryId" open="(" separator="," close=")">
+                #{categoryId}
+            </foreach>
+        </if>
+        <if test="query.tagId != null">
+            AND EXISTS (SELECT 1
+                        FROM sys_article_tag at2
+                        WHERE at2.article_id = a.id
+                          AND at2.tag_id = #{query.tagId})
+        </if>
+        <if test="query.status != null">
+            AND a.status = #{query.status}
+        </if>
+        <if test="query.authorId != null">
+            AND a.author_id = #{query.authorId}
+        </if>
+        <if test="query.isTop != null">
+            AND a.is_top = #{query.isTop}
+        </if>
+        <if test="beginTime != null">
+            AND a.create_time &gt;= #{beginTime}
+        </if>
+        <if test="endTime != null">
+            AND a.create_time &lt;= #{endTime}
+        </if>
+        ORDER BY
+        <choose>
+            <when test="query.sortBy == 'updateTime'">a.update_time</when>
+            <when test="query.sortBy == 'publishTime'">a.publish_time</when>
+            <when test="query.sortBy == 'viewCount'">a.view_count</when>
+            <when test="query.sortBy == 'commentCount'">a.comment_count</when>
+            <otherwise>a.create_time</otherwise>
+        </choose>
+        <choose>
+            <when test="query.sortOrder == 'asc'">ASC</when>
+            <otherwise>DESC</otherwise>
+        </choose>
+        , a.id DESC
+    </select>
+
     <select id="selectDetailById" resultType="com.example.cms.vo.ArticleDetailVO">
         SELECT
         <include refid="ArticleColumns"/>

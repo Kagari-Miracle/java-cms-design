@@ -26,6 +26,12 @@ public interface SysArticleMapper extends BaseMapper<SysArticle> {
                                        @Param("beginTime") LocalDateTime beginTime,
                                        @Param("endTime") LocalDateTime endTime);
 
+    /** 导出查询：与列表同条件、同排序，但不受分页插件限制，由服务层限制最大条数。 */
+    List<ArticleVO> selectArticleExportList(@Param("query") ArticleQueryDTO query,
+                                            @Param("categoryIds") List<Long> categoryIds,
+                                            @Param("beginTime") LocalDateTime beginTime,
+                                            @Param("endTime") LocalDateTime endTime);
+
     /** 详情查询，带分类名、作者昵称、审核人昵称与正文。 */
     ArticleDetailVO selectDetailById(@Param("id") Long id);
 

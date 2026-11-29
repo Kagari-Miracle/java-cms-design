@@ -1,6 +1,7 @@
 package com.example.cms.service.impl;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.example.cms.cache.CmsCacheManager;
 import com.example.cms.common.BusinessException;
 import com.example.cms.common.CommentStatus;
 import com.example.cms.common.PageResult;
@@ -18,6 +19,8 @@ import com.example.cms.service.CommentService;
 import com.example.cms.vo.CommentVO;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /**
  * 评论服务实现。
@@ -31,10 +34,14 @@ public class CommentServiceImpl implements CommentService {
 
     private final SysCommentMapper commentMapper;
     private final SysArticleMapper articleMapper;
+    private final CmsCacheManager cacheManager;
 
-    public CommentServiceImpl(SysCommentMapper commentMapper, SysArticleMapper articleMapper) {
+    public CommentServiceImpl(SysCommentMapper commentMapper,
+                              SysArticleMapper articleMapper,
+                              CmsCacheManager cacheManager) {
         this.commentMapper = commentMapper;
         this.articleMapper = articleMapper;
+        this.cacheManager = cacheManager;
     }
 
     @Override
@@ -91,6 +98,7 @@ public class CommentServiceImpl implements CommentService {
         comment.setStatus(CommentStatus.PENDING.getCode());
         comment.setIp(normalizeIp(ip));
         commentMapper.insert(comment);
+        evictDashboardCache();
         return comment.getId();
     }
 
@@ -118,6 +126,7 @@ public class CommentServiceImpl implements CommentService {
         if (approved) {
             commentMapper.updateArticleCommentCount(comment.getArticleId(), 1);
         }
+        evictDashboardCache();
     }
 
     @Override
@@ -134,6 +143,20 @@ public class CommentServiceImpl implements CommentService {
         }
         if (comment.getStatus() != null && comment.getStatus() == CommentStatus.APPROVED.getCode()) {
             commentMapper.updateArticleCommentCount(comment.getArticleId(), -1);
+        }
+        evictDashboardCache();
+    }
+
+    /** 评论数变化会影响看板概览与趋势，事务提交后再清一次避免脏读。 */
+    private void evictDashboardCache() {
+        cacheManager.evictDashboard();
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    cacheManager.evictDashboard();
+                }
+            });
         }
     }
 

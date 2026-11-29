@@ -5,8 +5,13 @@
 <%@ include file="../common/sidebar.jsp" %>
 
 <div class="page-header">
-    <h2>登录日志</h2>
-    <span class="hint">记录登录成功、失败、退出，含 IP 与 User-Agent</span>
+    <div>
+        <h2>登录日志</h2>
+        <span class="hint">记录登录成功、失败、退出，含 IP 与 User-Agent</span>
+    </div>
+    <div class="actions">
+        <button class="btn" id="exportLogBtn" type="button" style="display:none;">导出 Excel</button>
+    </div>
 </div>
 
 <div class="card">
@@ -50,15 +55,22 @@
             return '<span class="tag red">失败</span>';
         }
 
-        function load(pageNum) {
-            state.pageNum = pageNum || state.pageNum;
-            var url = '/api/logs/login?pageNum=' + state.pageNum + '&pageSize=' + state.pageSize;
+        /** 列表与导出共用筛选参数。 */
+        function logParams() {
+            var params = [];
             var keyword = document.getElementById('keyword').value.trim();
             var start = document.getElementById('startTime').value;
             var end = document.getElementById('endTime').value;
-            if (keyword) { url += '&keyword=' + encodeURIComponent(keyword); }
-            if (start) { url += '&startTime=' + encodeURIComponent(start.replace('T', ' ') + ':00'); }
-            if (end) { url += '&endTime=' + encodeURIComponent(end.replace('T', ' ') + ':59'); }
+            if (keyword) { params.push('keyword=' + encodeURIComponent(keyword)); }
+            if (start) { params.push('startTime=' + encodeURIComponent(start.replace('T', ' ') + ':00')); }
+            if (end) { params.push('endTime=' + encodeURIComponent(end.replace('T', ' ') + ':59')); }
+            return params;
+        }
+
+        function load(pageNum) {
+            state.pageNum = pageNum || state.pageNum;
+            var params = ['pageNum=' + state.pageNum, 'pageSize=' + state.pageSize].concat(logParams());
+            var url = '/api/logs/login?' + params.join('&');
             CMS.request(url).then(function (page) {
                 var tbody = document.getElementById('logRows');
                 if (!page.records || page.records.length === 0) {
@@ -96,6 +108,19 @@
         });
         document.getElementById('prevBtn').addEventListener('click', function () { load(state.pageNum - 1); });
         document.getElementById('nextBtn').addEventListener('click', function () { load(state.pageNum + 1); });
+
+        CMS.userReady.then(function () {
+            if (!CMS.hasPermission('log:login:export')) {
+                return;
+            }
+            var button = document.getElementById('exportLogBtn');
+            button.style.display = '';
+            button.addEventListener('click', function () {
+                var params = logParams();
+                window.location.href = CMS.ctx + '/api/excel/logs/login/export'
+                    + (params.length ? '?' + params.join('&') : '');
+            });
+        });
 
         load(1);
     })();

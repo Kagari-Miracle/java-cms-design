@@ -1,6 +1,7 @@
 package com.example.cms.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.example.cms.cache.CmsCacheManager;
 import com.example.cms.common.BusinessException;
 import com.example.cms.common.ResultCode;
 import com.example.cms.dto.CategoryArticleCount;
@@ -13,6 +14,8 @@ import com.example.cms.vo.CategoryTreeVO;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -38,9 +41,11 @@ public class CategoryServiceImpl implements CategoryService {
     private static final int MAX_NAME_LENGTH = 50;
 
     private final SysCategoryMapper categoryMapper;
+    private final CmsCacheManager cacheManager;
 
-    public CategoryServiceImpl(SysCategoryMapper categoryMapper) {
+    public CategoryServiceImpl(SysCategoryMapper categoryMapper, CmsCacheManager cacheManager) {
         this.categoryMapper = categoryMapper;
+        this.cacheManager = cacheManager;
     }
 
     @Override
@@ -48,6 +53,12 @@ public class CategoryServiceImpl implements CategoryService {
         if (status != null && status != STATUS_ENABLED && status != STATUS_DISABLED) {
             throw new BusinessException(ResultCode.BAD_REQUEST, "分类状态只能为 0 或 1");
         }
+        // 全量树读多写少，按状态维度缓存；写操作调用 evictTreeCache 主动失效
+        String cacheKey = status == null ? "all" : String.valueOf(status);
+        return cacheManager.getCategoryTree(cacheKey, () -> loadTree(status));
+    }
+
+    private List<CategoryTreeVO> loadTree(Integer status) {
         List<SysCategory> categories = categoryMapper.selectList(new LambdaQueryWrapper<SysCategory>()
                 .eq(status != null, SysCategory::getStatus, status)
                 .orderByAsc(SysCategory::getSort)
@@ -104,6 +115,7 @@ public class CategoryServiceImpl implements CategoryService {
         } catch (DuplicateKeyException ex) {
             throw new BusinessException(ResultCode.CONFLICT, "同层级下已存在同名分类");
         }
+        evictTreeCache();
         return category.getId();
     }
 
@@ -150,6 +162,7 @@ public class CategoryServiceImpl implements CategoryService {
         if (rows == 0) {
             throw new BusinessException(ResultCode.CONFLICT, "分类已被他人修改，请刷新后重试");
         }
+        evictTreeCache();
     }
 
     @Override
@@ -170,6 +183,7 @@ public class CategoryServiceImpl implements CategoryService {
         if (rows == 0) {
             throw new BusinessException(ResultCode.CONFLICT, "分类已被删除或不存在");
         }
+        evictTreeCache();
     }
 
     @Override
@@ -189,6 +203,7 @@ public class CategoryServiceImpl implements CategoryService {
         if (rows == 0) {
             throw new BusinessException(ResultCode.CONFLICT, "分类已被删除或不存在");
         }
+        evictTreeCache();
     }
 
     @Override
@@ -219,6 +234,7 @@ public class CategoryServiceImpl implements CategoryService {
                 throw new BusinessException(ResultCode.CONFLICT, "分类已被删除，排序失败");
             }
         }
+        evictTreeCache();
     }
 
     @Override
@@ -315,6 +331,25 @@ public class CategoryServiceImpl implements CategoryService {
             throw new BusinessException(ResultCode.NOT_FOUND, "分类不存在");
         }
         return category;
+    }
+
+    /**
+     * 分类树缓存失效。事务中先清一次，提交后再清一次：
+     * 防止并发读在事务提交前用旧数据回填缓存，导致最长 5 分钟的脏读。
+     */
+    private void evictTreeCache() {
+        cacheManager.evictCategoryTree();
+        // 分类总数与分类文章分布属于看板指标，一并失效
+        cacheManager.evictDashboard();
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    cacheManager.evictCategoryTree();
+                    cacheManager.evictDashboard();
+                }
+            });
+        }
     }
 
     private Map<Long, Long> loadArticleCounts() {

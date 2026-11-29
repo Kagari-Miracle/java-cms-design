@@ -10,6 +10,9 @@
         <span class="hint">支持标题 / 分类 / 状态组合筛选，批量发布与下架，删除为逻辑删除</span>
     </div>
     <div class="actions">
+        <button class="btn" id="exportBtn" type="button">导出 Excel</button>
+        <button class="btn" id="templateBtn" type="button">下载导入模板</button>
+        <button class="btn" id="importBtn" type="button">导入 Excel</button>
         <a class="btn primary" id="addBtn" href="${pageContext.request.contextPath}/content/article/edit">+ 新增文章</a>
     </div>
 </div>
@@ -97,6 +100,33 @@
     </div>
 </div>
 
+<div class="modal-mask" id="importModal">
+    <div class="modal" style="width:760px;">
+        <div class="modal-header">
+            <span>导入文章 Excel</span>
+            <span class="close" data-close="importModal">×</span>
+        </div>
+        <div class="modal-body">
+            <div class="alert">
+                请使用“下载导入模板”生成的 .xlsx 文件，表头顺序为：
+                <strong>标题、摘要、正文、分类ID、置顶(0/1)、标签(逗号分隔)</strong>。
+                单次最多 200 行；任意一行校验失败时整批不入库，并返回行号与原因。
+            </div>
+            <div class="upload-row">
+                <label class="upload-field">
+                    选择文件（仅 .xlsx，最大 5MB）
+                    <input type="file" id="importFile" accept=".xlsx">
+                </label>
+                <button class="btn primary" id="doImportBtn" type="button">开始导入</button>
+            </div>
+            <div id="importResult" class="import-result" style="display:none;"></div>
+        </div>
+        <div class="modal-footer">
+            <button class="btn" type="button" data-close="importModal">关闭</button>
+        </div>
+    </div>
+</div>
+
 <div class="modal-mask" id="previewModal">
     <div class="modal" style="width:780px;">
         <div class="modal-header">
@@ -129,6 +159,8 @@
         var canPublish = false;
         var canOffline = false;
         var canDelete = false;
+        var canExport = false;
+        var canImport = false;
 
         function loadCategories() {
             return CMS.request('/api/categories').then(function (tree) {
@@ -215,8 +247,9 @@
             }).join('');
         }
 
-        function buildQuery() {
-            var params = ['pageNum=' + state.pageNum, 'pageSize=' + state.pageSize];
+        /** 列表与导出共用的筛选参数，导出时复用当前筛选条件。 */
+        function filterParams() {
+            var params = [];
             var keyword = document.getElementById('keyword').value.trim();
             var categoryId = document.getElementById('categoryId').value;
             var tagId = document.getElementById('tagId').value;
@@ -239,6 +272,11 @@
             }
             params.push('sortBy=' + sortBy);
             params.push('sortOrder=' + sortOrder);
+            return params;
+        }
+
+        function buildQuery() {
+            var params = ['pageNum=' + state.pageNum, 'pageSize=' + state.pageSize].concat(filterParams());
             return '/api/articles?' + params.join('&');
         }
 
@@ -405,6 +443,63 @@
                 });
         }
 
+        function exportExcel() {
+            var params = filterParams();
+            window.location.href = CMS.ctx + '/api/excel/articles/export?'
+                + (params.length ? params.join('&') : '');
+        }
+
+        function downloadTemplate() {
+            window.location.href = CMS.ctx + '/api/excel/articles/template';
+        }
+
+        function renderImportResult(result) {
+            var box = document.getElementById('importResult');
+            box.style.display = '';
+            if (result.failCount === 0) {
+                box.innerHTML = '<div class="alert">' + CMS.escapeHtml(result.message || '导入成功') + '</div>';
+                document.getElementById('importFile').value = '';
+                return;
+            }
+            var rows = (result.errors || []).map(function (item) {
+                return '<tr><td>' + item.rowNo + '</td><td>' + CMS.escapeHtml(item.column)
+                    + '</td><td>' + CMS.escapeHtml(item.message) + '</td></tr>';
+            }).join('');
+            box.innerHTML = '<div class="alert red">' + CMS.escapeHtml(result.message)
+                + '（共校验 ' + result.total + ' 行）</div>'
+                + '<table class="data-table compact import-errors"><thead><tr>'
+                + '<th style="width:70px;">行号</th><th style="width:140px;">列</th><th>错误原因</th>'
+                + '</tr></thead><tbody>' + rows + '</tbody></table>';
+        }
+
+        function doImport() {
+            var input = document.getElementById('importFile');
+            if (!input.files || input.files.length === 0) {
+                CMS.toast('请选择要导入的 .xlsx 文件', true);
+                return;
+            }
+            var formData = new FormData();
+            formData.append('file', input.files[0]);
+            var button = document.getElementById('doImportBtn');
+            button.disabled = true;
+            button.textContent = '导入中…';
+            CMS.request('/api/excel/articles/import', { method: 'POST', body: formData })
+                .then(function (result) {
+                    renderImportResult(result);
+                    if (result.successCount > 0) {
+                        CMS.toast('成功导入 ' + result.successCount + ' 篇文章');
+                        load(1);
+                    } else {
+                        CMS.toast('存在校验错误，整批未入库', true);
+                    }
+                }).catch(function (e) {
+                    CMS.toast(e.message, true);
+                }).then(function () {
+                    button.disabled = false;
+                    button.textContent = '开始导入';
+                });
+        }
+
         document.getElementById('searchBtn').addEventListener('click', function () { load(1); });
         document.getElementById('resetBtn').addEventListener('click', function () {
             document.getElementById('keyword').value = '';
@@ -429,6 +524,13 @@
         });
         document.getElementById('batchPublishBtn').addEventListener('click', batchPublish);
         document.getElementById('batchOfflineBtn').addEventListener('click', batchOffline);
+        document.getElementById('exportBtn').addEventListener('click', exportExcel);
+        document.getElementById('templateBtn').addEventListener('click', downloadTemplate);
+        document.getElementById('importBtn').addEventListener('click', function () {
+            document.getElementById('importResult').style.display = 'none';
+            CMS.openModal('importModal');
+        });
+        document.getElementById('doImportBtn').addEventListener('click', doImport);
 
         document.getElementById('checkAll').addEventListener('change', function () {
             var checked = this.checked;
@@ -488,8 +590,17 @@
             canPublish = CMS.hasPermission('article:publish');
             canOffline = CMS.hasPermission('article:offline');
             canDelete = CMS.hasPermission('article:delete');
+            canExport = CMS.hasPermission('article:export');
+            canImport = CMS.hasPermission('article:import');
             if (!canEdit) {
                 document.getElementById('addBtn').style.display = 'none';
+            }
+            if (!canExport) {
+                document.getElementById('exportBtn').style.display = 'none';
+            }
+            if (!canImport) {
+                document.getElementById('importBtn').style.display = 'none';
+                document.getElementById('templateBtn').style.display = 'none';
             }
             document.getElementById('batchPublishBtn').disabled = !canPublish;
             document.getElementById('batchOfflineBtn').disabled = !canOffline;
