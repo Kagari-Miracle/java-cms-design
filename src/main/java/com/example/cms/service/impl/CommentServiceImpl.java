@@ -16,6 +16,7 @@ import com.example.cms.entity.SysComment;
 import com.example.cms.mapper.SysArticleMapper;
 import com.example.cms.mapper.SysCommentMapper;
 import com.example.cms.service.CommentService;
+import com.example.cms.service.SystemConfigService;
 import com.example.cms.vo.CommentVO;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -35,13 +36,16 @@ public class CommentServiceImpl implements CommentService {
     private final SysCommentMapper commentMapper;
     private final SysArticleMapper articleMapper;
     private final CmsCacheManager cacheManager;
+    private final SystemConfigService configService;
 
     public CommentServiceImpl(SysCommentMapper commentMapper,
                               SysArticleMapper articleMapper,
-                              CmsCacheManager cacheManager) {
+                              CmsCacheManager cacheManager,
+                              SystemConfigService configService) {
         this.commentMapper = commentMapper;
         this.articleMapper = articleMapper;
         this.cacheManager = cacheManager;
+        this.configService = configService;
     }
 
     @Override
@@ -65,6 +69,9 @@ public class CommentServiceImpl implements CommentService {
     @Transactional
     public Long create(CommentFormDTO dto, LoginUser current, String ip) {
         requireLogin(current);
+        if (!configService.getBoolean("content.comment.enabled", true)) {
+            throw new BusinessException(ResultCode.BAD_REQUEST, "评论功能已关闭，请联系管理员");
+        }
         if (dto.getArticleId() == null) {
             throw new BusinessException(ResultCode.BAD_REQUEST, "请选择评论的文章");
         }

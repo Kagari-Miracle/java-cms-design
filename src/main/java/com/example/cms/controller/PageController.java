@@ -77,6 +77,16 @@ public class PageController {
         return "system/permission";
     }
 
+    @GetMapping("/system/config")
+    public String systemConfig() {
+        return "system/config";
+    }
+
+    @GetMapping("/system/job")
+    public String scheduledJobs() {
+        return "system/job";
+    }
+
     @GetMapping("/logs/operation")
     public String operationLogs() {
         return "log/operation";

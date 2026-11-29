@@ -26,10 +26,12 @@ public class CmsCacheManager {
     public static final String CATEGORY_TREE = "categoryTree";
     public static final String DASHBOARD = "dashboard";
     public static final String MENU = "menu";
+    public static final String CONFIG = "config";
 
     private static final long CATEGORY_TREE_TTL_SECONDS = 300L;
     private static final long DASHBOARD_TTL_SECONDS = 60L;
     private static final long MENU_TTL_SECONDS = 180L;
+    private static final long CONFIG_TTL_SECONDS = 300L;
 
     private final Map<String, LocalCache> caches = new LinkedHashMap<>();
 
@@ -37,6 +39,7 @@ public class CmsCacheManager {
         caches.put(CATEGORY_TREE, new LocalCache());
         caches.put(DASHBOARD, new LocalCache());
         caches.put(MENU, new LocalCache());
+        caches.put(CONFIG, new LocalCache());
     }
 
     /**
@@ -56,6 +59,14 @@ public class CmsCacheManager {
 
     public <T> T getMenu(String key, Supplier<T> loader) {
         return get(MENU, key, MENU_TTL_SECONDS, loader);
+    }
+
+    public <T> T getConfig(String key, Supplier<T> loader) {
+        return get(CONFIG, key, CONFIG_TTL_SECONDS, loader);
+    }
+
+    public void evictConfig() {
+        cacheOf(CONFIG).clear();
     }
 
     public void evictCategoryTree() {

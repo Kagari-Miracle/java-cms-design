@@ -27,4 +27,7 @@ public interface SysLogMapper extends BaseMapper<SysLog> {
                                @Param("keyword") String keyword,
                                @Param("startTime") LocalDateTime startTime,
                                @Param("endTime") LocalDateTime endTime);
+
+    /** 物理删除指定时间之前的日志，批量执行避免长事务锁表。 */
+    int deleteBefore(@Param("before") LocalDateTime before, @Param("limit") int limit);
 }

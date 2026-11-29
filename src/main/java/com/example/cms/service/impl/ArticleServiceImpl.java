@@ -22,6 +22,7 @@ import com.example.cms.mapper.SysCategoryMapper;
 import com.example.cms.mapper.SysTagMapper;
 import com.example.cms.service.ArticleService;
 import com.example.cms.service.CategoryService;
+import com.example.cms.service.SystemConfigService;
 import com.example.cms.vo.ArticleDetailVO;
 import com.example.cms.vo.ArticleVO;
 import com.example.cms.vo.TagVO;
@@ -64,19 +65,22 @@ public class ArticleServiceImpl implements ArticleService {
     private final SysArticleTagMapper articleTagMapper;
     private final CategoryService categoryService;
     private final CmsCacheManager cacheManager;
+    private final SystemConfigService configService;
 
     public ArticleServiceImpl(SysArticleMapper articleMapper,
                               SysCategoryMapper categoryMapper,
                               SysTagMapper tagMapper,
                               SysArticleTagMapper articleTagMapper,
                               CategoryService categoryService,
-                              CmsCacheManager cacheManager) {
+                              CmsCacheManager cacheManager,
+                              SystemConfigService configService) {
         this.articleMapper = articleMapper;
         this.categoryMapper = categoryMapper;
         this.tagMapper = tagMapper;
         this.articleTagMapper = articleTagMapper;
         this.categoryService = categoryService;
         this.cacheManager = cacheManager;
+        this.configService = configService;
     }
 
     @Override
@@ -339,8 +343,9 @@ public class ArticleServiceImpl implements ArticleService {
             articleTagMapper.deleteByArticleId(articleId);
             return;
         }
-        if (distinct.size() > MAX_TAGS) {
-            throw new BusinessException(ResultCode.BAD_REQUEST, "单篇文章最多选择 " + MAX_TAGS + " 个标签");
+        int maxTags = configService.getInt("content.max.tags", MAX_TAGS);
+        if (distinct.size() > maxTags) {
+            throw new BusinessException(ResultCode.BAD_REQUEST, "单篇文章最多选择 " + maxTags + " 个标签");
         }
         List<SysTag> tags = tagMapper.selectBatchIds(distinct);
         if (tags.size() != distinct.size()) {
