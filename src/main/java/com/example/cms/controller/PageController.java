@@ -32,7 +32,7 @@ public class PageController {
         return "dashboard/index";
     }
 
-    @GetMapping("/system/users")
+    @GetMapping({"/system/users", "/system/user"})
     public String users() {
         return "system/user";
     }
@@ -67,12 +67,12 @@ public class PageController {
         return "content/attachment/index";
     }
 
-    @GetMapping("/system/roles")
+    @GetMapping({"/system/roles", "/system/role"})
     public String roles() {
         return "system/role";
     }
 
-    @GetMapping("/system/permissions")
+    @GetMapping({"/system/permissions", "/system/permission"})
     public String permissions() {
         return "system/permission";
     }
@@ -87,14 +87,19 @@ public class PageController {
         return "system/job";
     }
 
-    @GetMapping("/logs/operation")
+    @GetMapping({"/logs/operation", "/log/operation"})
     public String operationLogs() {
         return "log/operation";
     }
 
-    @GetMapping("/logs/login")
+    @GetMapping({"/logs/login", "/log/login"})
     public String loginLogs() {
         return "log/login";
+    }
+
+    @GetMapping("/api-docs")
+    public String apiDocs() {
+        return "system/api-doc";
     }
 
     private boolean isLoggedIn(HttpServletRequest request) {

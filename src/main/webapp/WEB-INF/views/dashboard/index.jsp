@@ -155,6 +155,7 @@
         <a class="btn" href="${pageContext.request.contextPath}/system/roles">角色管理</a>
         <a class="btn" href="${pageContext.request.contextPath}/logs/operation">操作日志</a>
         <a class="btn" href="${pageContext.request.contextPath}/logs/login">登录日志</a>
+        <a class="btn" href="${pageContext.request.contextPath}/api-docs">接口文档</a>
     </div>
 </div>
 
