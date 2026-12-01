@@ -1,8 +1,8 @@
 <%@ page contentType="text/html;charset=UTF-8" pageEncoding="UTF-8" %>
 <%@ taglib prefix="c" uri="jakarta.tags.core" %>
 <c:set var="pageTitle" value="分类管理"/>
-<%@ include file="../common/head.jsp" %>
-<%@ include file="../common/sidebar.jsp" %>
+<%@ include file="../../common/head.jsp" %>
+<%@ include file="../../common/sidebar.jsp" %>
 
 <div class="page-header">
     <div>
@@ -419,4 +419,4 @@
     })();
 </script>
 
-<%@ include file="../common/footer.jsp" %>
+<%@ include file="../../common/footer.jsp" %>

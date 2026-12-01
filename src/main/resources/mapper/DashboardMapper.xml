@@ -39,8 +39,8 @@
         WHERE deleted = 0
           AND create_time &gt;= #{start}
           AND create_time &lt; #{end}
-        GROUP BY DATE(create_time)
-        ORDER BY DATE(create_time)
+        GROUP BY DATE_FORMAT(create_time, '%Y-%m-%d')
+        ORDER BY `date`
     </select>
 
     <!-- 发布趋势按 publish_time 统计，文章后续下架仍保留发布历史 -->
@@ -52,8 +52,8 @@
           AND publish_time IS NOT NULL
           AND publish_time &gt;= #{start}
           AND publish_time &lt; #{end}
-        GROUP BY DATE(publish_time)
-        ORDER BY DATE(publish_time)
+        GROUP BY DATE_FORMAT(publish_time, '%Y-%m-%d')
+        ORDER BY `date`
     </select>
 
     <select id="selectCommentTrend" resultType="com.example.cms.vo.TrendPointVO">
@@ -63,8 +63,8 @@
         WHERE deleted = 0
           AND create_time &gt;= #{start}
           AND create_time &lt; #{end}
-        GROUP BY DATE(create_time)
-        ORDER BY DATE(create_time)
+        GROUP BY DATE_FORMAT(create_time, '%Y-%m-%d')
+        ORDER BY `date`
     </select>
 
     <!-- 分类分布：LEFT JOIN 后 HAVING 过滤 0 篇分类，只展示真正有内容的分类 -->
