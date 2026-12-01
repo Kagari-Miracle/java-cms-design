@@ -10,7 +10,8 @@
         <span class="hint">parent_id 自关联的多级分类，停用前需先停用子分类，删除前需清空子分类与文章</span>
     </div>
     <div class="actions">
-        <button class="btn" id="toggleAllBtn" type="button">全部收起</button>
+        <button class="btn" id="toggleAllBtn" type="button" aria-controls="categoryRows"
+                aria-expanded="true">全部收起</button>
         <button class="btn primary" id="addRootBtn" type="button">+ 新增一级分类</button>
     </div>
 </div>
@@ -123,8 +124,10 @@
                 var indent = '<span class="tree-indent" style="width:' + (depth * 18) + 'px;"></span>';
                 var toggle = hasChildren && !forceExpand
                     ? '<button class="tree-toggle" type="button" data-action="toggle" data-id="'
-                        + node.id + '">' + (collapsed ? '&#9656;' : '&#9662;') + '</button>'
-                    : '<span class="tree-toggle placeholder">&#9662;</span>';
+                        + node.id + '" aria-expanded="' + (!collapsed) + '" aria-label="'
+                        + (collapsed ? '展开' : '收起') + CMS.escapeHtml(node.name) + '的子分类">'
+                        + (collapsed ? '&#9656;' : '&#9662;') + '</button>'
+                    : '<span class="tree-toggle placeholder" aria-hidden="true">&#9662;</span>';
                 var desc = node.description
                     ? '<div class="category-desc">' + CMS.escapeHtml(node.description) + '</div>' : '';
                 var count = '<a class="category-count' + (node.articleCount ? '' : ' zero') + '" href="'
@@ -360,6 +363,7 @@
                 });
             }
             button.textContent = collapse ? '全部展开' : '全部收起';
+            button.setAttribute('aria-expanded', collapse ? 'false' : 'true');
             render();
         }
 

@@ -76,9 +76,10 @@
             }).join('');
             return '<div class="api-detail-block">'
                 + '<h4>请求参数</h4>'
+                + '<div class="table-wrap" tabindex="0" role="region" aria-label="请求参数表格">'
                 + '<table class="data-table compact api-param-table">'
                 + '<thead><tr><th>名称</th><th>位置</th><th>必填</th><th>类型</th><th>说明</th></tr></thead>'
-                + '<tbody>' + rows + '</tbody></table></div>';
+                + '<tbody>' + rows + '</tbody></table></div></div>';
         }
 
         function renderBody(endpoint) {

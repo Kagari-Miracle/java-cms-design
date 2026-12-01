@@ -216,12 +216,14 @@
                 var showLabel = index === 0 || index === list.length - 1 || index % 5 === 0;
                 var title = point.date + ' 新建 ' + (point.created || 0)
                     + ' / 发布 ' + (point.published || 0) + ' / 评论 ' + (point.comments || 0);
-                return '<div class="bar-item" title="' + CMS.escapeHtml(title) + '">'
-                    + '<div class="bar-col">'
+                return '<div class="bar-item" role="img" aria-label="' + CMS.escapeHtml(title)
+                    + '" title="' + CMS.escapeHtml(title) + '">'
+                    + '<div class="bar-col" aria-hidden="true">'
                     + '<div class="bar created" style="height:' + createdHeight + '%"></div>'
                     + '<div class="bar published" style="height:' + publishedHeight + '%"></div>'
                     + '</div>'
-                    + '<div class="bar-label">' + (showLabel ? CMS.escapeHtml(point.date.substring(5)) : '') + '</div>'
+                    + '<div class="bar-label" aria-hidden="true">'
+                    + (showLabel ? CMS.escapeHtml(point.date.substring(5)) : '') + '</div>'
                     + '</div>';
             }).join('');
         }
@@ -248,6 +250,8 @@
             if (total === 0) {
                 donut.style.background = '#eef1f6';
                 donut.innerHTML = '<span class="donut-center">暂无数据</span>';
+                donut.setAttribute('role', 'img');
+                donut.setAttribute('aria-label', '文章状态占比：暂无数据');
                 legend.innerHTML = '';
                 return;
             }
@@ -259,6 +263,10 @@
             });
             donut.style.background = 'conic-gradient(' + stops.join(',') + ')';
             donut.innerHTML = '<span class="donut-center">' + total + '<small>篇文章</small></span>';
+            donut.setAttribute('role', 'img');
+            donut.setAttribute('aria-label', '文章状态占比：' + items.map(function (item) {
+                return item.name + ' ' + item.count + ' 篇 ' + item.percent.toFixed(1) + '%';
+            }).join('，'));
             legend.innerHTML = items.map(function (item) {
                 return '<div class="legend-row"><i class="legend-dot" style="background:' + item.color
                     + '"></i><span>' + item.name + '</span><strong>' + item.count
@@ -275,11 +283,14 @@
             var max = maxOf(list, 'articleCount');
             container.innerHTML = list.map(function (item) {
                 var width = max === 0 ? 0 : Math.max(2, Math.round(item.articleCount * 100 / max));
-                return '<div class="hbar-row">'
-                    + '<div class="hbar-name" title="' + CMS.escapeHtml(item.categoryName) + '">'
+                var label = item.categoryName + ' 文章 ' + item.articleCount + ' 篇，占比 '
+                    + Number(item.percent || 0).toFixed(1) + '%';
+                return '<div class="hbar-row" role="img" aria-label="' + CMS.escapeHtml(label) + '">'
+                    + '<div class="hbar-name" aria-hidden="true" title="' + CMS.escapeHtml(item.categoryName) + '">'
                     + CMS.escapeHtml(item.categoryName) + '</div>'
-                    + '<div class="hbar-track"><div class="hbar-fill" style="width:' + width + '%"></div></div>'
-                    + '<div class="hbar-value">' + item.articleCount
+                    + '<div class="hbar-track" aria-hidden="true"><div class="hbar-fill" style="width:'
+                    + width + '%"></div></div>'
+                    + '<div class="hbar-value" aria-hidden="true">' + item.articleCount
                     + '<span>' + Number(item.percent || 0).toFixed(1) + '%</span></div>'
                     + '</div>';
             }).join('');

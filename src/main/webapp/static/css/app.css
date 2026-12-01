@@ -1631,3 +1631,354 @@ table.data-table.compact .title-main {
     line-height: 1.7;
     overflow: auto;
 }
+
+/* ============================================================
+   响应式与无障碍
+   1. 键盘焦点、读屏辅助、跳转链接；
+   2. 表格横向滚动容器；
+   3. 900px 以下顶栏菜单按钮 + 抽屉式侧栏；
+   4. 640px 以下表单、弹窗、工具栏单列排布；
+   5. 减弱动画偏好与高对比度偏好。
+   ============================================================ */
+
+:root {
+    --cms-focus: #1e5bc4;
+    --cms-muted: #667085;
+    --cms-sidebar-width: 220px;
+}
+
+/* 键盘焦点统一使用可见轮廓，鼠标点击不额外描边 */
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+summary:focus-visible,
+[tabindex]:focus-visible {
+    outline: 2px solid var(--cms-focus);
+    outline-offset: 2px;
+}
+
+/* 跳转到主要内容的快捷链接，仅在获得焦点时可见 */
+.skip-link {
+    position: absolute;
+    top: -64px;
+    left: 16px;
+    z-index: 200;
+    padding: 9px 16px;
+    border-radius: 0 0 6px 6px;
+    background: #fff;
+    color: #1f2a44;
+    font-size: 13px;
+    font-weight: 600;
+    box-shadow: 0 6px 18px rgba(10, 24, 48, .25);
+    transition: top .15s ease;
+}
+
+.skip-link:focus {
+    top: 0;
+}
+
+/* 只对读屏器可见的文本 */
+.sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    border: 0;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+
+/* 正文区域的次要文字统一提高到约 4.6:1 对比度 */
+.text-muted,
+.page-header .hint,
+.field-hint,
+.char-count,
+.comment-meta,
+.category-desc,
+.bar-label,
+.upload-hint,
+.file-path,
+.config-meta,
+.empty-chart {
+    color: var(--cms-muted);
+}
+
+/* 表格在窄屏下横向滚动，表头不被挤成多行 */
+.table-wrap {
+    width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+}
+
+.table-wrap:focus-visible {
+    outline: 2px solid var(--cms-focus);
+    outline-offset: 2px;
+}
+
+.table-wrap > table.data-table {
+    margin: 0;
+}
+
+/* 顶栏左侧区域与移动端菜单按钮 */
+.topbar .topbar-left {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+}
+
+.nav-toggle {
+    display: none;
+    align-items: center;
+    gap: 6px;
+    height: 34px;
+    padding: 0 12px;
+    border: 1px solid rgba(255, 255, 255, .28);
+    border-radius: 5px;
+    background: transparent;
+    color: #fff;
+    font-size: 13px;
+    cursor: pointer;
+}
+
+.nav-toggle:hover {
+    background: rgba(255, 255, 255, .12);
+}
+
+.nav-toggle .nav-toggle-icon {
+    font-size: 15px;
+    line-height: 1;
+}
+
+.nav-toggle[aria-expanded="true"] {
+    background: rgba(255, 255, 255, .16);
+    border-color: rgba(255, 255, 255, .5);
+}
+
+/* 移动端侧栏遮罩，桌面端始终不渲染 */
+.sidebar-mask {
+    display: none;
+}
+
+/* 中等宽度：压缩内容区留白，图表单列 */
+@media (max-width: 1180px) {
+    .content {
+        padding: 18px 18px 34px;
+    }
+
+    .chart-row {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+/* 窄屏：侧栏改为抽屉，顶栏出现菜单按钮 */
+@media (max-width: 900px) {
+    .topbar {
+        padding: 0 14px;
+    }
+
+    .nav-toggle {
+        display: inline-flex;
+    }
+
+    .sidebar {
+        width: 248px;
+        z-index: 30;
+        visibility: hidden;
+        transform: translateX(-100%);
+        transition: transform .2s ease, visibility 0s linear .2s;
+        box-shadow: 8px 0 24px rgba(10, 24, 48, .28);
+    }
+
+    .sidebar.open {
+        visibility: visible;
+        transform: translateX(0);
+        transition: transform .2s ease, visibility 0s;
+    }
+
+    .sidebar a.menu-item {
+        padding: 13px 20px 13px 24px;
+    }
+
+    .sidebar-mask.show {
+        display: block;
+        position: fixed;
+        top: 56px;
+        right: 0;
+        bottom: 0;
+        left: 0;
+        z-index: 25;
+        background: rgba(16, 28, 48, .45);
+    }
+
+    .content {
+        margin-left: 0;
+        padding: 16px 14px 32px;
+    }
+
+    .page-header {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 10px;
+    }
+
+    .page-header .actions {
+        flex-wrap: wrap;
+    }
+
+    .stat-grid {
+        grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    }
+
+    .toolbar > input,
+    .toolbar > select {
+        width: 100% !important;
+    }
+
+    .toolbar .btn {
+        flex: 1 1 auto;
+        justify-content: center;
+    }
+
+    .table-wrap > table.data-table {
+        min-width: 720px;
+    }
+
+    table.data-table th,
+    table.data-table td {
+        padding: 9px 10px;
+    }
+
+    .pagination {
+        flex-wrap: wrap;
+        justify-content: flex-start;
+    }
+
+    .api-search {
+        width: 100%;
+    }
+
+    .api-perm {
+        margin-left: 0;
+    }
+
+    .modal {
+        width: 100%;
+        max-width: 560px;
+    }
+
+    .modal-mask {
+        padding: 24px 12px;
+    }
+
+    .modal-body {
+        max-height: 68vh;
+    }
+
+    .auth-card {
+        width: 100%;
+        max-width: 400px;
+        margin: 0 12px;
+    }
+}
+
+/* 手机竖屏：表单改为上下排布，按钮更容易点中 */
+@media (max-width: 640px) {
+    .form-row {
+        flex-direction: column;
+        gap: 6px;
+    }
+
+    .form-row > label {
+        width: auto;
+        padding-top: 0;
+    }
+
+    .form-row .field {
+        width: 100%;
+    }
+
+    .btn {
+        min-height: 40px;
+    }
+
+    .btn.small {
+        min-height: 34px;
+    }
+
+    .modal-footer {
+        flex-wrap: wrap;
+    }
+
+    .modal-footer .btn {
+        flex: 1 1 120px;
+        justify-content: center;
+    }
+
+    .stat-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .mini-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .chart-bars {
+        min-width: 560px;
+    }
+
+    .hbar-name {
+        width: 68px;
+    }
+
+    .hbar-value {
+        width: 72px;
+    }
+
+    .auth-body {
+        padding: 24px 0;
+        align-items: flex-start;
+    }
+
+    .row-actions {
+        max-width: none;
+    }
+}
+
+/* 系统开启“减弱动态效果”时关闭过渡，避免前庭不适 */
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        animation-duration: .01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: .01ms !important;
+        scroll-behavior: auto !important;
+    }
+}
+
+/* 系统开启“更高对比度”时加粗边框与焦点轮廓 */
+@media (prefers-contrast: more) {
+    input,
+    select,
+    textarea,
+    .btn,
+    .card,
+    .modal {
+        border-color: #7b8794;
+    }
+
+    a:focus-visible,
+    button:focus-visible,
+    input:focus-visible,
+    select:focus-visible,
+    textarea:focus-visible,
+    [tabindex]:focus-visible {
+        outline-width: 3px;
+    }
+}

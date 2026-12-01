@@ -13,35 +13,39 @@
 <div class="auth-card">
     <h1>注册账号</h1>
     <p class="subtitle">新账号默认分配「只读访客」角色，可由管理员调整</p>
-    <form id="registerForm" autocomplete="off">
+    <form id="registerForm" autocomplete="on">
         <div class="form-row">
-            <label for="username"><span class="required">*</span>用户名</label>
+            <label for="username"><span class="required" aria-hidden="true">*</span>用户名</label>
             <div class="field">
-                <input type="text" id="username" placeholder="字母、数字、下划线，3-30 位" maxlength="30">
+                <input type="text" id="username" placeholder="字母、数字、下划线，3-30 位" maxlength="30"
+                       autocomplete="username" required aria-required="true" autofocus>
             </div>
         </div>
         <div class="form-row">
-            <label for="nickname"><span class="required">*</span>昵称</label>
+            <label for="nickname"><span class="required" aria-hidden="true">*</span>昵称</label>
             <div class="field">
-                <input type="text" id="nickname" placeholder="展示名称" maxlength="30">
+                <input type="text" id="nickname" placeholder="展示名称" maxlength="30"
+                       autocomplete="nickname" required aria-required="true">
             </div>
         </div>
         <div class="form-row">
             <label for="email">邮箱</label>
             <div class="field">
-                <input type="email" id="email" placeholder="选填" maxlength="100">
+                <input type="email" id="email" placeholder="选填" maxlength="100" autocomplete="email">
             </div>
         </div>
         <div class="form-row">
-            <label for="password"><span class="required">*</span>密码</label>
+            <label for="password"><span class="required" aria-hidden="true">*</span>密码</label>
             <div class="field">
-                <input type="password" id="password" placeholder="6-32 位" maxlength="32">
+                <input type="password" id="password" placeholder="6-32 位" maxlength="32"
+                       autocomplete="new-password" required aria-required="true">
             </div>
         </div>
         <div class="form-row">
-            <label for="confirmPassword"><span class="required">*</span>确认密码</label>
+            <label for="confirmPassword"><span class="required" aria-hidden="true">*</span>确认密码</label>
             <div class="field">
-                <input type="password" id="confirmPassword" placeholder="再次输入密码" maxlength="32">
+                <input type="password" id="confirmPassword" placeholder="再次输入密码" maxlength="32"
+                       autocomplete="new-password" required aria-required="true">
             </div>
         </div>
         <div class="form-row">

@@ -6,6 +6,7 @@
 
     var CTX = window.CTX || '';
     var currentUser = null;
+    var lastFocused = null;
     var userReadyResolve;
     /** 当前登录用户加载完成的信号，页面按权限渲染时先等它。 */
     var userReady = new Promise(function (resolve) {
@@ -18,6 +19,8 @@
             el = document.createElement('div');
             el.id = 'toast';
             el.className = 'toast';
+            el.setAttribute('role', 'status');
+            el.setAttribute('aria-live', 'polite');
             document.body.appendChild(el);
         }
         el.textContent = message || '';
@@ -82,17 +85,75 @@
 
     function openModal(id) {
         var el = document.getElementById(id);
-        if (el) {
-            el.classList.add('show');
+        if (!el) {
+            return;
+        }
+        lastFocused = document.activeElement;
+        el.classList.add('show');
+        var dialog = el.querySelector('.modal');
+        if (dialog) {
+            var primary = dialog.querySelector('input:not([type="hidden"]), select, textarea');
+            var items = focusableIn(dialog);
+            (primary || items[0] || dialog).focus();
         }
     }
 
     function closeModal(id) {
         var el = document.getElementById(id);
-        if (el) {
-            el.classList.remove('show');
+        if (!el || !el.classList.contains('show')) {
+            return;
+        }
+        el.classList.remove('show');
+        if (lastFocused && typeof lastFocused.focus === 'function') {
+            lastFocused.focus();
+            lastFocused = null;
         }
     }
+
+    /** 收集容器内可见、可聚焦的元素，用于弹窗打开时定位首个焦点与 Tab 循环。 */
+    function focusableIn(container) {
+        var selector = 'a[href], button:not([disabled]), input:not([type="hidden"]):not([disabled]),'
+            + ' select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+        return Array.prototype.slice.call(container.querySelectorAll(selector)).filter(function (el) {
+            return el.offsetWidth > 0 || el.offsetHeight > 0;
+        });
+    }
+
+    /* 弹窗打开时按 Esc 关闭、Tab 在弹窗内循环；点击遮罩空白处也关闭。 */
+    document.addEventListener('keydown', function (event) {
+        var openMask = document.querySelector('.modal-mask.show');
+        if (!openMask) {
+            return;
+        }
+        if (event.key === 'Escape') {
+            event.preventDefault();
+            closeModal(openMask.id);
+            return;
+        }
+        if (event.key !== 'Tab') {
+            return;
+        }
+        var dialog = openMask.querySelector('.modal');
+        var items = dialog ? focusableIn(dialog) : [];
+        if (items.length === 0) {
+            return;
+        }
+        var first = items[0];
+        var last = items[items.length - 1];
+        if (event.shiftKey && document.activeElement === first) {
+            event.preventDefault();
+            last.focus();
+        } else if (!event.shiftKey && document.activeElement === last) {
+            event.preventDefault();
+            first.focus();
+        }
+    });
+
+    document.addEventListener('click', function (event) {
+        if (event.target.classList && event.target.classList.contains('modal-mask')) {
+            closeModal(event.target.id);
+        }
+    });
 
     function renderMenu(nodes, container, level) {
         var html = '';
@@ -102,8 +163,9 @@
                 html += '<div class="menu-group-title">' + escapeHtml(node.name) + '</div>';
             } else {
                 var active = node.path && location.pathname.indexOf(CTX + node.path) === 0 ? ' active' : '';
-                html += '<a class="menu-item' + active + '" href="' + CTX + (node.path || '#') + '">'
-                    + escapeHtml(node.name) + '</a>';
+                var current = active ? ' aria-current="page"' : '';
+                html += '<a class="menu-item' + active + '" href="' + CTX + (node.path || '#') + '"'
+                    + current + '>' + escapeHtml(node.name) + '</a>';
             }
             if (hasChildren) {
                 html += renderMenu(node.children, container, level + 1);
@@ -258,7 +320,162 @@
         return options.join('');
     }
 
+    /** 窄屏侧栏抽屉：切换开合、遮罩关闭、Esc 关闭、点击菜单后自动收起。 */
+    function setupResponsiveNav() {
+        var toggle = document.getElementById('navToggle');
+        var sidebar = document.getElementById('sidebar');
+        var mask = document.getElementById('sidebarMask');
+        if (!toggle || !sidebar) {
+            return;
+        }
+
+        function setOpen(open) {
+            sidebar.classList.toggle('open', open);
+            if (mask) {
+                mask.classList.toggle('show', open);
+            }
+            toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+            toggle.setAttribute('aria-label', open ? '关闭导航菜单' : '打开导航菜单');
+            if (open) {
+                var first = sidebar.querySelector('a.menu-item');
+                if (first) {
+                    first.focus();
+                }
+            }
+        }
+
+        toggle.addEventListener('click', function () {
+            var open = !sidebar.classList.contains('open');
+            setOpen(open);
+            if (!open) {
+                toggle.focus();
+            }
+        });
+
+        if (mask) {
+            mask.addEventListener('click', function () {
+                setOpen(false);
+                toggle.focus();
+            });
+        }
+
+        sidebar.addEventListener('click', function (event) {
+            if (event.target.closest('a.menu-item')) {
+                setOpen(false);
+            }
+        });
+
+        document.addEventListener('keydown', function (event) {
+            if (event.key === 'Escape' && sidebar.classList.contains('open')) {
+                setOpen(false);
+                toggle.focus();
+            }
+        });
+
+        // 从窄屏拉宽到桌面时复位抽屉，避免侧栏残留 open 状态
+        window.addEventListener('resize', function () {
+            if (window.innerWidth > 900 && sidebar.classList.contains('open')) {
+                setOpen(false);
+            }
+        });
+    }
+
+    /**
+     * 页面加载后统一补齐无障碍语义：
+     * 弹窗角色与标题、表单标签关联、错误提示播报、表格滚动区域、提示条状态播报。
+     */
+    function enhanceAccessibility() {
+        document.querySelectorAll('.modal-mask').forEach(function (mask) {
+            var dialog = mask.querySelector('.modal');
+            if (!dialog) {
+                return;
+            }
+            dialog.setAttribute('role', 'dialog');
+            dialog.setAttribute('aria-modal', 'true');
+            dialog.setAttribute('tabindex', '-1');
+            var title = mask.querySelector('.modal-header span');
+            if (title) {
+                if (!title.id) {
+                    title.id = (mask.id || 'modal') + 'Title';
+                }
+                dialog.setAttribute('aria-labelledby', title.id);
+            }
+            mask.querySelectorAll('.close').forEach(function (close) {
+                close.setAttribute('role', 'button');
+                close.setAttribute('tabindex', '0');
+                close.setAttribute('aria-label', '关闭弹窗');
+                close.addEventListener('keydown', function (event) {
+                    if (event.key === 'Enter' || event.key === ' ') {
+                        event.preventDefault();
+                        closeModal(mask.id);
+                    }
+                });
+            });
+        });
+
+        document.querySelectorAll('.form-row').forEach(function (row) {
+            var label = row.querySelector('label');
+            var control = row.querySelector('.field input[id], .field select[id], .field textarea[id]');
+            if (label && control && !label.getAttribute('for')) {
+                label.setAttribute('for', control.id);
+            }
+        });
+
+        document.querySelectorAll('.field .error[id]').forEach(function (error) {
+            var field = error.closest('.field');
+            var control = field ? field.querySelector('input, select, textarea') : null;
+            if (control) {
+                var described = control.getAttribute('aria-describedby');
+                control.setAttribute('aria-describedby',
+                    described ? described + ' ' + error.id : error.id);
+            }
+            error.setAttribute('role', 'alert');
+            error.setAttribute('aria-live', 'polite');
+        });
+
+        document.querySelectorAll('input[placeholder]').forEach(function (input) {
+            if (!input.getAttribute('aria-label') && !input.id) {
+                input.setAttribute('aria-label', input.getAttribute('placeholder'));
+            }
+        });
+
+        document.querySelectorAll('.toolbar input[id], .toolbar select[id]').forEach(function (control) {
+            if (control.getAttribute('aria-label') || document.querySelector('label[for="' + control.id + '"]')) {
+                return;
+            }
+            var text = control.getAttribute('placeholder') || control.getAttribute('title');
+            if (text) {
+                control.setAttribute('aria-label', text);
+            }
+        });
+
+        document.querySelectorAll('table.data-table').forEach(function (table) {
+            if (table.closest('.table-wrap')) {
+                return;
+            }
+            var card = table.closest('.card');
+            var title = card ? card.querySelector('.card-title') : null;
+            var pageTitle = document.querySelector('.page-header h2');
+            var name = (title || pageTitle) ? (title || pageTitle).textContent.trim() : '数据';
+            var wrap = document.createElement('div');
+            wrap.className = 'table-wrap';
+            wrap.setAttribute('tabindex', '0');
+            wrap.setAttribute('role', 'region');
+            wrap.setAttribute('aria-label', name + '表格，可横向滚动查看');
+            table.parentNode.insertBefore(wrap, table);
+            wrap.appendChild(table);
+        });
+
+        var toastEl = document.getElementById('toast');
+        if (toastEl) {
+            toastEl.setAttribute('role', 'status');
+            toastEl.setAttribute('aria-live', 'polite');
+        }
+    }
+
     document.addEventListener('DOMContentLoaded', function () {
+        setupResponsiveNav();
+        enhanceAccessibility();
         if (document.body.classList.contains('app-body')) {
             loadCurrentUser();
             loadMenus();

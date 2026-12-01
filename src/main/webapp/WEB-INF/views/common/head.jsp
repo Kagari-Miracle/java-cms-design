@@ -11,3 +11,4 @@
     <script src="${pageContext.request.contextPath}/static/js/app.js"></script>
 </head>
 <body class="app-body">
+<a class="skip-link" href="#mainContent">跳到主要内容</a>

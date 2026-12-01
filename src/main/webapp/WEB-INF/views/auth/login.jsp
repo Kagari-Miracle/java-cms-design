@@ -13,17 +13,19 @@
 <div class="auth-card">
     <h1>CMS 内容管理系统</h1>
     <p class="subtitle">基于 Spring 6 + Spring MVC + MyBatis-Plus 的课程项目设计</p>
-    <form id="loginForm" autocomplete="off">
+    <form id="loginForm" autocomplete="on">
         <div class="form-row">
-            <label for="username"><span class="required">*</span>用户名</label>
+            <label for="username"><span class="required" aria-hidden="true">*</span>用户名</label>
             <div class="field">
-                <input type="text" id="username" name="username" placeholder="请输入用户名" maxlength="30">
+                <input type="text" id="username" name="username" placeholder="请输入用户名" maxlength="30"
+                       autocomplete="username" required aria-required="true" autofocus>
             </div>
         </div>
         <div class="form-row">
-            <label for="password"><span class="required">*</span>密码</label>
+            <label for="password"><span class="required" aria-hidden="true">*</span>密码</label>
             <div class="field">
-                <input type="password" id="password" name="password" placeholder="请输入密码" maxlength="32">
+                <input type="password" id="password" name="password" placeholder="请输入密码" maxlength="32"
+                       autocomplete="current-password" required aria-required="true">
             </div>
         </div>
         <div class="form-row">
