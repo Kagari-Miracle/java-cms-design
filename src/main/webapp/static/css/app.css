@@ -135,6 +135,7 @@ a {
 .content {
     margin-left: 220px;
     flex: 1;
+    min-width: 0;
     padding: 22px 26px 40px;
 }
 
@@ -1889,6 +1890,31 @@ summary:focus-visible,
 
 /* 手机竖屏：表单改为上下排布，按钮更容易点中 */
 @media (max-width: 640px) {
+    .nav-toggle {
+        flex-shrink: 0;
+        white-space: nowrap;
+    }
+
+    .topbar .brand {
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        font-size: 15px;
+    }
+
+    .topbar .user-area {
+        flex-shrink: 0;
+        gap: 8px;
+    }
+
+    .topbar #currentUserName {
+        display: none;
+    }
+
+    .topbar .user-area .btn {
+        white-space: nowrap;
+    }
+
     .form-row {
         flex-direction: column;
         gap: 6px;
